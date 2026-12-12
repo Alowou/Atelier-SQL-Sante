@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atelier SQL Santé</title>
+<meta name="claude:search" content="Plateforme d'entraînement au SQL sur des bases de santé fictives, qui s'exécute dans le navigateur. On choisit une base (prévention en ville, hôpital, ménages au Togo, surveillance du paludisme, finance d'une mutuelle santé), on écrit une requête, on la lance et on la fait vérifier, avec indice et solution commentée. Mise en page sobre noir et blanc avec accent vermillon, liste de défis par niveau, éditeur et schéma des tables.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=Sofia+Sans+Condensed:wght@800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#111,#f3eeeb);--mut:light-dark(#5c5c5c,#b5aca7);--line:light-dark(#e3e0dd,#3a2f2a);--soft:light-dark(#f6f4f2,#1d1613);--acc:#ff4a1c;--acc2:light-dark(#c42d08,#ff7a55);--code:light-dark(#fbfaf9,#0c0806)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 'Instrument Sans',system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Sofia Sans Condensed','Arial Narrow',sans-serif;font-weight:800;line-height:1.05;margin:0}
+button{font:inherit;cursor:pointer;min-height:44px;border-radius:10px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);padding:0 16px}
+button:focus-visible,textarea:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--ink);color:var(--bg);padding:22px max(4vw,16px) 0}
+.top{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;justify-content:space-between;max-width:1400px;margin:auto}
+header h1{font-size:clamp(34px,5vw,52px)}
+header h1 b{color:var(--acc)}
+header p{margin:6px 0 0;max-width:62ch;opacity:.85}
+.prog{min-width:220px;flex:0 1 300px}
+.prog span{font-size:15px}.prog strong{font-family:'Sofia Sans Condensed',sans-serif;font-size:34px;color:var(--acc)}
+.bar{height:8px;background:color-mix(in srgb,var(--bg) 25%,transparent);border-radius:4px;margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);width:0}
+.themes{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;max-width:1400px;margin:20px auto 0}
+.themes button{border:0;border-radius:12px 12px 0 0;background:color-mix(in srgb,var(--bg) 10%,transparent);color:var(--bg);text-align:left;padding:14px 16px;min-height:88px;display:grid;gap:2px;align-content:start}
+.themes button[aria-pressed=true]{background:var(--bg);color:var(--ink)}
+.themes b{font-family:'Sofia Sans Condensed',sans-serif;font-size:22px}
+.themes small{font-size:14px;opacity:.8}
+.themes button[aria-pressed=true] small em{color:var(--acc2)}
+.themes em{font-style:normal;font-weight:600}
+@media(max-width:760px){.themes{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}.themes button{flex:0 0 70%;scroll-snap-align:start}}
+</style>
+<header>
+<div class="top">
+<div><h1>Atelier SQL <b>Santé</b></h1>
+<p>Apprendre le SQL sur des données de santé. Cinq bases fictives, 120 défis du premier SELECT aux fonctions de fenêtre, avec indice, vérification automatique et solution commentée. Tout tourne dans ton navigateur.</p></div>
+<div class="prog"><span><strong id="nOk">0</strong> défis réussis sur <span id="nTot">0</span></span><div class="bar"><i id="barI"></i></div></div>
+</div>
+<nav class="themes" id="themes" aria-label="Bases de données"></nav>
+</header>
+
+<style>
+main{max-width:1400px;margin:auto;padding:18px max(4vw,16px) 40px;display:grid;grid-template-columns:260px minmax(0,1fr) 320px;gap:20px;align-items:start}
+@media(max-width:1180px){main{grid-template-columns:240px minmax(0,1fr)}#schema{grid-column:1/-1}}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
+#status{grid-column:1/-1;margin:0;color:var(--mut);font-size:15px}
+aside nav{display:grid;gap:4px}
+.lvl{margin:14px 0 4px;display:flex;justify-content:space-between;font-weight:600;font-size:15px}
+.lvl small{color:var(--mut);font-weight:400}
+.d{border:0;border-radius:8px;text-align:left;display:flex;gap:10px;align-items:center;padding:6px 10px;font-size:15px;background:none;width:100%}
+.d:hover{background:var(--soft)}
+.d[aria-current=true]{background:var(--soft);box-shadow:inset 3px 0 0 var(--acc)}
+.d i{flex:none;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--mut);display:grid;place-items:center;font-style:normal;font-size:12px}
+.d.ok i{background:var(--acc);border-color:var(--acc);color:#fff}
+.sand{font-weight:600}
+@media(max-width:760px){aside nav{max-height:260px;overflow:auto;border:1.5px solid var(--line);border-radius:12px;padding:6px}}
+</style>
+<main>
+<p id="status">Chargement du moteur SQL…</p>
+<aside><nav id="list" aria-label="Défis"></nav></aside>
+
+<style>
+.card{border:1.5px solid var(--line);border-radius:14px;padding:20px}
+#enonce h2{font-size:clamp(28px,3.4vw,40px)}
+.tag{display:inline-block;margin:10px 0 0;padding:3px 10px;border-radius:20px;background:var(--soft);font-size:14px}
+#eTxt{font-size:17px;margin:14px 0 0;max-width:70ch}
+details{border-top:1.5px solid var(--line);margin-top:16px;padding-top:10px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:10px;counter-reset:s}
+.steps div{background:var(--soft);border-radius:10px;padding:10px;font-size:14px}
+.steps b{display:block;font-family:'JetBrains Mono',monospace;color:var(--acc2)}
+.ed{margin-top:18px;border:1.5px solid var(--ink);border-radius:14px;overflow:hidden;background:var(--code)}
+.ed header{all:unset;display:flex;justify-content:space-between;padding:8px 14px;border-bottom:1.5px solid var(--line);font-size:14px;color:var(--mut)}
+textarea{display:block;width:100%;min-height:190px;border:0;background:transparent;color:var(--ink);font:15px/1.6 'JetBrains Mono',ui-monospace,monospace;padding:14px;resize:vertical;tab-size:2}
+.btns{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;border-top:1.5px solid var(--line)}
+.btns .run{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.btns .chk{background:var(--ink);color:var(--bg);font-weight:600}
+.btns small{margin-left:auto;align-self:center;color:var(--mut);font-size:13px}
+#msg{margin:14px 0 0;padding:12px 14px;border-radius:10px;display:none}
+#msg.on{display:block}
+#msg.good{background:var(--acc);color:#fff}
+#msg.bad{background:var(--soft);box-shadow:inset 3px 0 0 var(--acc2)}
+#msg.info{background:var(--soft)}
+#sol{display:none;margin-top:14px}
+#sol.on{display:block}
+pre{margin:8px 0 0;background:var(--code);border:1.5px solid var(--line);border-radius:10px;padding:12px;font:14px/1.6 'JetBrains Mono',monospace;overflow-x:auto}
+#res{margin-top:18px}
+#res h3{font-size:24px;display:flex;justify-content:space-between;align-items:baseline}
+#res h3 small{font-family:'Instrument Sans',sans-serif;font-weight:400;font-size:14px;color:var(--mut)}
+table{border-collapse:collapse;font-size:14px;margin-top:8px;width:100%}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-weight:600;background:var(--soft);position:sticky;top:0}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+td.null{color:var(--mut);font-style:italic}
+.tw{max-height:420px;overflow:auto;border:1.5px solid var(--line);border-radius:10px}
+.empty{color:var(--mut);margin:8px 0 0}
+</style>
+<section>
+<div class="card" id="enonce">
+<h2 id="eTitre">Bac à sable</h2>
+<span class="tag" id="eTag">Exploration libre</span>
+<p id="eTxt">Écris n'importe quelle requête sur la base pour explorer les données.</p>
+<details><summary>Lire une requête dans l'ordre où SQL l'exécute</summary>
+<div class="steps">
+<div><b>FROM, JOIN</b>Quelles tables, et comment elles sont reliées.</div>
+<div><b>WHERE</b>Quelles lignes on garde, avant tout calcul.</div>
+<div><b>GROUP BY, HAVING</b>Comment on forme les groupes, et lesquels on garde.</div>
+<div><b>SELECT</b>Quelles colonnes et quels calculs on affiche.</div>
+<div><b>ORDER BY, LIMIT</b>Dans quel ordre, et combien de lignes.</div>
+</div></details>
+<div id="sol"><b>Solution commentée</b><pre id="solCode"></pre><p id="solTxt"></p></div>
+</div>
+<div class="ed">
+<header><span>Ta requête</span><span>SQLite</span></header>
+<label for="sql" class="sr" style="position:absolute;left:-9999px">Requête SQL</label>
+<textarea id="sql" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+<div class="btns">
+<button class="run" id="bRun">Lancer</button>
+<button class="chk" id="bChk">Vérifier</button>
+<button id="bHint">Indice</button>
+<button id="bSol">Solution</button>
+<small>Ctrl + Entrée pour lancer</small>
+</div>
+</div>
+<p id="msg" role="status"></p>
+<div id="res"><h3>Résultat <small id="resN"></small></h3><div id="resBody"><p class="empty">Lance ta requête pour voir le résultat ici.</p></div></div>
+</section>
+
+<style>
+#schema h3{font-size:24px}
+#schema>p{font-size:14px;color:var(--mut);margin:6px 0 10px}
+#q{width:100%;min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 12px;font:16px 'Instrument Sans',sans-serif;background:var(--bg);color:var(--ink)}
+.tb{border:1.5px solid var(--line);border-radius:12px;margin-top:10px;overflow:hidden}
+.tb>button{all:unset;cursor:pointer;display:flex;justify-content:space-between;width:100%;box-sizing:border-box;padding:10px 12px;font:600 15px 'JetBrains Mono',monospace;background:var(--soft)}
+.tb>button small{font:13px 'Instrument Sans',sans-serif;color:var(--mut)}
+.tb>p{margin:0;padding:8px 12px 0;font-size:14px;color:var(--mut)}
+.cols{display:grid;padding:6px 6px 10px}
+.cols button{all:unset;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:5px 6px;border-radius:6px;font-size:14px}
+.cols button:hover,.cols button:focus-visible{background:var(--soft);outline:none}
+.cols code{font:14px 'JetBrains Mono',monospace}
+.cols em{font-style:normal;font-size:12px;color:var(--acc2)}
+.cols span{grid-column:1/-1;font-size:13px;color:var(--mut)}
+.foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.foot button{font-size:14px}
+.note{font-size:13px;color:var(--mut);margin-top:12px}
+</style>
+<aside id="schema">
+<h3>Tables et colonnes</h3>
+<p>Clique sur un nom pour l'insérer dans ta requête. « clé » signale la clé primaire, « réf. » une clé étrangère vers une autre table.</p>
+<label for="q" style="position:absolute;left:-9999px">Chercher une table ou une colonne</label>
+<input id="q" type="search" placeholder="Chercher une table ou une colonne">
+<div id="tabs"></div>
+<div class="foot"><button id="bReset">Remettre la base à zéro</button><button id="bClear">Effacer ma progression</button></div>
+<p class="note">Données inventées pour l'apprentissage. Les noms de lieux, les codes d'actes et les chiffres ne décrivent aucune situation réelle.</p>
+</aside>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-asm.js"></script>
+<script>
+// Génère la base fictive « Santé Ouest » dans une base sql.js
+function buildVille(SQL){
+  let s=20261212;
+  const r=()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+  const ri=(a,b)=>a+Math.floor(r()*(b-a+1));
+  const pick=a=>a[Math.floor(r()*a.length)];
+  const pad=n=>String(n).padStart(2,'0');
+  const D0=Date.UTC(2022,0,1),DAY=864e5;
+  const iso=t=>{const d=new Date(t);return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate())};
+  const db=new SQL.Database();
+  db.run(`
+CREATE TABLE communes(commune_id INTEGER PRIMARY KEY,nom TEXT,region TEXT,population INTEGER,densite_medicale REAL,defavorisation INTEGER,rurale INTEGER);
+CREATE TABLE professionnels(pro_id INTEGER PRIMARY KEY,profession TEXT,sexe TEXT,annee_naissance INTEGER,commune_id INTEGER REFERENCES communes,mode_exercice TEXT,adherent_cpts INTEGER,date_installation TEXT);
+CREATE TABLE patients(patient_id INTEGER PRIMARY KEY,sexe TEXT,date_naissance TEXT,commune_id INTEGER REFERENCES communes,css INTEGER,ald INTEGER,medecin_traitant_id INTEGER REFERENCES professionnels);
+CREATE TABLE nomenclature_actes(code_acte TEXT PRIMARY KEY,libelle TEXT,type TEXT,tarif REAL);
+CREATE TABLE actes(acte_id INTEGER PRIMARY KEY,patient_id INTEGER REFERENCES patients,pro_id INTEGER REFERENCES professionnels,date_acte TEXT,code_acte TEXT REFERENCES nomenclature_actes,montant REAL,montant_rembourse REAL);
+`);
+  const ins=(t,rows)=>{if(!rows.length)return;const q=db.prepare(`INSERT INTO ${t} VALUES(${rows[0].map(()=>'?').join(',')})`);rows.forEach(x=>q.run(x));q.free()};
+  db.run('BEGIN');
+  // Communes
+  const regions=['Littoral','Bocage','Vallée','Métropole'];
+  const noms=['Port-Garnier','Saint-Aubin-des-Prés','Kerlan','Belle-Rive','Mortier','Les Essarts-Neufs','Plouvenec','Val-Fleuri','Montbrac','La Ferté-Sainte-Anne','Roche-Blanche','Saint-Méen-le-Bas','Lanvoz','Pont-Ravel','Bourg-Liset','Haut-Chêne','Villedieu-sur-Aune','Courlay','Brémont','Saint-Ivy','Les Sablons','Trémel','Grand-Fief','Marolles-la-Forêt','Cendres','Noirlac','Bellegarde-Ouest','Saint-Pol-des-Marais','Quessac','Vernoux'];
+  const communes=noms.map((n,i)=>{const reg=regions[i%4],met=reg==='Métropole',def=ri(1,5),rur=met?0:(r()<.55?1:0);
+    return[i+1,n,reg,met?ri(40000,180000):rur?ri(800,6000):ri(6000,40000),+(met?4+r()*8:rur?2+r()*4:3+r()*6).toFixed(1),def,rur]});
+  ins('communes',communes);
+  const com=Object.fromEntries(communes.map(c=>[c[0],c]));
+  // Professionnels
+  const profs=[['médecin généraliste',72],['infirmier',70],['pharmacien',50],['sage-femme',20],['masseur-kinésithérapeute',30]];
+  const pros=[];let pid=1;
+  for(const[p,n]of profs)for(let k=0;k<n;k++){const c=ri(1,30),mode=pick(p==='pharmacien'?['seul','seul','cabinet de groupe']:['seul','seul','cabinet de groupe','MSP','MSP']);
+    pros.push([pid++,p,p==='sage-femme'?(r()<.95?'F':'H'):(r()<.55?'F':'H'),ri(1958,1996),c,mode,mode==='MSP'?(r()<.8?1:0):(r()<.3?1:0),iso(Date.UTC(ri(1985,2023),ri(0,11),ri(1,28)))])}
+  ins('professionnels',pros);
+  const byProf=p=>pros.filter(x=>x[1]===p);
+  const regOf=x=>com[x[4]][2];
+  // Patients
+  const pats=[];
+  for(let i=1;i<=3200;i++){const c=ri(1,30),def=com[c][5],age=Math.min(98,Math.floor(r()*r()*60+r()*45)),
+    bd=Date.UTC(2025-age,ri(0,11),ri(1,28));const reg=com[c][2];
+    const meds=byProf('médecin généraliste').filter(m=>regOf(m)===reg);
+    pats.push([i,r()<.012?null:(r()<.52?'F':'H'),iso(bd),c,r()<(.04+def*.035)?1:0,r()<(age>60?.35:age>40?.15:.04)?1:0,(age<16||r()<.07)?null:pick(meds)[0],age])}
+  ins('patients',pats.map(p=>p.slice(0,7)));
+  // Nomenclature
+  const nom=[['G','Consultation de médecine générale','consultation',30],['VG','Visite à domicile','consultation',40],['SF','Consultation de sage-femme','consultation',25],['BPV','Bilan de prévention','prévention',30],['VAC','Injection de vaccin','vaccination',10],['FCU','Frottis cervico-utérin','dépistage',25],['KDC','Remise du kit de dépistage colorectal','dépistage',5],['ECG','Électrocardiogramme','examen',15],['AMI','Soin infirmier','soin',8],['AMK','Séance de kinésithérapie','soin',18]];
+  ins('nomenclature_actes',nom);
+  const tarif=Object.fromEntries(nom.map(n=>[n[0],n[3]]));
+  // Actes
+  const actes=[];let aid=1;
+  const add=(p,pro,t,code)=>{const full=p[5]||p[4]||['BPV','KDC','FCU','VAC'].includes(code);actes.push([aid++,p[0],pro,iso(t),code,tarif[code],+(tarif[code]*(full?1:.7)).toFixed(2)])};
+  const near=(arr,c)=>{const reg=com[c][2];const l=arr.filter(x=>regOf(x)===reg);return pick(l.length?l:arr)};
+  const meds=byProf('médecin généraliste'),infs=byProf('infirmier'),phs=byProf('pharmacien'),sfs=byProf('sage-femme'),kin=byProf('masseur-kinésithérapeute');
+  const elig=a=>(a>=18&&a<=25)||(a>=45&&a<=50)||(a>=60&&a<=65)||(a>=70&&a<=75);
+  for(const p of pats){
+    const age0=p[7]-3,def=com[p[3]][5];
+    for(let y=2022;y<=2025;y++){const age=age0+(y-2022),Y=Date.UTC(y,0,1),rand=()=>Y+ri(0,364)*DAY;
+      const nc=Math.max(0,Math.round((age>70?6:age>50?4:2.5)*(r()+.5)));
+      for(let k=0;k<nc;k++){const m=p[6]&&r()<.8?p[6]:near(meds,p[3])[0];add(p,m,rand(),r()<.07&&age>70?'VG':'G');if(age>45&&r()<.04)add(p,m,rand(),'ECG')}
+      if(age>65&&r()<.6){const pr=r()<.7?near(phs,p[3])[0]:(p[6]||near(meds,p[3])[0]);add(p,pr,Date.UTC(y,ri(9,11),ri(1,28)),'VAC')}
+      if(age>70&&r()<.25){const inf=near(infs,p[3])[0];for(let k=0;k<ri(3,15);k++)add(p,inf,rand(),'AMI')}
+      if(r()<.06){const kk=near(kin,p[3])[0];for(let k=0;k<ri(4,12);k++)add(p,kk,rand(),'AMK')}
+      if(p[1]==='F'&&age>=25&&age<=65&&r()<.18)add(p,r()<.4?near(sfs,p[3])[0]:(p[6]||near(meds,p[3])[0]),rand(),'FCU');
+      if(age>=50&&age<=74&&r()<.15)add(p,r()<.5?near(phs,p[3])[0]:(p[6]||near(meds,p[3])[0]),rand(),'KDC');
+      if(p[1]==='F'&&age>=18&&age<=40&&r()<.05)add(p,near(sfs,p[3])[0],rand(),'SF');
+      // Bilans de prévention, à partir de 2024, un seul par patient
+      if(y>=2024&&elig(age)&&!p.bpv&&r()<(.24-def*.033)*(y===2025?1.5:1)){
+        const u=r();let pool=u<.58?phs:u<.92?meds:u<.96?infs:sfs;if(pool===sfs&&p[1]!=='F')pool=phs;
+        let cand=pool.filter(x=>regOf(x)===com[p[3]][2]);if(!cand.length)cand=pool;
+        const w=cand.map(x=>x[5]==='MSP'?3:x[6]?2:1),tot=w.reduce((a,b)=>a+b);let z=r()*tot,ch=cand[0];for(let j=0;j<cand.length;j++){z-=w[j];if(z<=0){ch=cand[j];break}}
+        if(pool===meds&&p[6]&&r()<.6)ch=pros[p[6]-1];
+        add(p,ch[0],y===2024?Date.UTC(2024,ri(0,11),ri(1,28)):Date.UTC(2025,Math.min(11,Math.floor(r()*r()*4+r()*9)),ri(1,28)),'BPV');p.bpv=1}
+    }}
+  ins('actes',actes);
+  db.run('CREATE INDEX ix_actes_patient ON actes(patient_id);CREATE INDEX ix_actes_pro ON actes(pro_id);CREATE INDEX ix_actes_code ON actes(code_acte)');
+  db.run('COMMIT');
+  return db;
+}
+
+
+// Outils communs aux bases hôpital, Togo et paludisme
+function rng(seed){let s=seed;const r=()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+  return{r,ri:(a,b)=>a+Math.floor(r()*(b-a+1)),pick:a=>a[Math.floor(r()*a.length)]}}
+const pad2=n=>String(n).padStart(2,'0');
+const isoD=t=>{const d=new Date(t);return d.getUTCFullYear()+'-'+pad2(d.getUTCMonth()+1)+'-'+pad2(d.getUTCDate())};
+function insert(db,t,rows){if(!rows.length)return;const q=db.prepare(`INSERT INTO ${t} VALUES(${rows[0].map(()=>'?').join(',')})`);rows.forEach(x=>q.run(x));q.free()}
+
+// Base « Hôpital » : séjours de type PMSI
+function buildHopital(SQL){
+  const{r,ri,pick}=rng(7711),DAY=864e5,db=new SQL.Database();
+  db.run(`CREATE TABLE etablissements(etab_id INTEGER PRIMARY KEY,nom TEXT,statut TEXT,region TEXT,lits INTEGER);
+CREATE TABLE patients(patient_id INTEGER PRIMARY KEY,sexe TEXT,annee_naissance INTEGER,region TEXT);
+CREATE TABLE diagnostics(code_cim TEXT PRIMARY KEY,libelle TEXT,chapitre TEXT);
+CREATE TABLE sejours(sejour_id INTEGER PRIMARY KEY,patient_id INTEGER REFERENCES patients,etab_id INTEGER REFERENCES etablissements,date_entree TEXT,date_sortie TEXT,code_cim TEXT REFERENCES diagnostics,mode_entree TEXT,mode_sortie TEXT,cout REAL);
+CREATE TABLE actes_hospitaliers(acte_id INTEGER PRIMARY KEY,sejour_id INTEGER REFERENCES sejours,libelle TEXT,date_acte TEXT);`);
+  db.run('BEGIN');
+  const regs=['Littoral','Bocage','Vallée','Métropole'];
+  const et=[[1,'CHU de Montbrac','public','Métropole',1450],[2,'CH de Port-Garnier','public','Littoral',520],[3,'CH de Kerlan','public','Littoral',310],[4,'CH de Pont-Ravel','public','Bocage',260],[5,'CH de Courlay','public','Vallée',340],[6,'Clinique du Val','privé','Vallée',180],[7,'Clinique Sainte-Anne','privé','Métropole',240],[8,'Polyclinique des Essarts','privé','Bocage',150],[9,'Hôpital local de Trémel','public','Bocage',60]];
+  insert(db,'etablissements',et);
+  const pats=[];for(let i=1;i<=2600;i++){const age=Math.min(99,Math.floor(r()*r()*55+r()*50));pats.push([i,r()<.52?'F':'H',2024-age,pick(regs)])}
+  insert(db,'patients',pats);
+  const dg=[['I21','Infarctus du myocarde','Appareil circulatoire',5200],['I50','Insuffisance cardiaque','Appareil circulatoire',4300],['I63','Infarctus cérébral','Appareil circulatoire',6900],['J18','Pneumopathie','Appareil respiratoire',3900],['J44','Bronchopneumopathie chronique obstructive','Appareil respiratoire',4100],['K35','Appendicite aiguë','Appareil digestif',3300],['K80','Lithiase biliaire','Appareil digestif',3600],['N39','Infection urinaire','Appareil génito-urinaire',2600],['C18','Tumeur maligne du côlon','Tumeurs',9800],['C50','Tumeur maligne du sein','Tumeurs',7400],['S72','Fracture du fémur','Traumatismes',8100],['F32','Épisode dépressif','Troubles mentaux',5600],['O80','Accouchement normal','Grossesse et accouchement',2700],['E11','Diabète de type 2','Maladies endocriniennes',3100]];
+  insert(db,'diagnostics',dg.map(d=>d.slice(0,3)));
+  const base=Object.fromEntries(dg.map(d=>[d[0],d[3]]));
+  const sej=[],act=[];let sid=1,aid=1;
+  const actesDe={I21:['Coronarographie','Angioplastie coronaire'],I63:['Scanner cérébral','Thrombolyse'],K35:['Appendicectomie'],K80:['Cholécystectomie'],C18:['Colectomie','Coloscopie'],C50:['Tumorectomie','Biopsie mammaire'],S72:['Ostéosynthèse du fémur','Radiographie du bassin'],O80:['Accouchement par voie basse'],J18:['Radiographie du thorax'],I50:['Échographie cardiaque']};
+  for(const p of pats){const age=2024-p[2];const n=r()<(age>75?.55:age>55?.3:.14)?ri(1,4):0;let t=Date.UTC(2023,0,1)+ri(0,600)*DAY;
+    for(let k=0;k<n&&t<Date.UTC(2025,11,10);k++){
+      let code=age>60?pick(['I21','I50','I63','J18','J44','N39','C18','S72','E11','K80','I50']):pick(['K35','K80','N39','F32','J18','C50','E11']);
+      if(p[1]==='F'&&age>=20&&age<=42&&r()<.45)code='O80';
+      const urg=['I21','I63','S72','K35','J18'].includes(code)||(code!=='O80'&&r()<.3);
+      const len=code==='O80'?ri(2,5):Math.max(0,Math.round((code==='S72'||code==='I63'?11:5)*(r()+.4)*(age>75?1.3:1)));
+      const eid=r()<.12?ri(1,9):p[3]==='Métropole'?pick([1,1,7]):p[3]==='Littoral'?pick([2,3,2]):p[3]==='Bocage'?pick([4,8,9]):pick([5,6]);
+      const fin=t+len*DAY,dc=(code==='I63'||code==='I21'||code==='I50')&&age>75&&r()<.12;
+      sej.push([sid,p[0],eid,isoD(t),isoD(fin),code,urg?'urgences':'programmé',dc?'décès':r()<.08?'transfert':'domicile',Math.round(base[code]*(0.75+r()*.5)+len*180)]);
+      for(const a of actesDe[code]||[])if(r()<.85)act.push([aid++,sid,a,isoD(t+ri(0,Math.max(0,len))*DAY)]);
+      sid++;if(dc)break;
+      t=fin+(r()<.28?ri(1,30):ri(31,300))*DAY}}
+  insert(db,'sejours',sej);insert(db,'actes_hospitaliers',act);
+  db.run('CREATE INDEX ix_sej_patient ON sejours(patient_id);CREATE INDEX ix_act_sejour ON actes_hospitaliers(sejour_id)');
+  db.run('COMMIT');return db}
+
+// Base « Ménages et santé au Togo » : enquête fictive
+function buildTogo(SQL){
+  const{r,ri,pick}=rng(2281),db=new SQL.Database();
+  db.run(`CREATE TABLE regions(region_id INTEGER PRIMARY KEY,nom TEXT);
+CREATE TABLE menages(menage_id INTEGER PRIMARY KEY,region_id INTEGER REFERENCES regions,milieu TEXT,taille INTEGER,chef_sexe TEXT,chef_age INTEGER,quintile INTEGER,depense_annuelle INTEGER);
+CREATE TABLE individus(individu_id INTEGER PRIMARY KEY,menage_id INTEGER REFERENCES menages,sexe TEXT,age INTEGER,lien TEXT,assure INTEGER);
+CREATE TABLE episodes(episode_id INTEGER PRIMARY KEY,individu_id INTEGER REFERENCES individus,mois INTEGER,maladie TEXT,a_consulte INTEGER,lieu TEXT,raison_non_recours TEXT,depense INTEGER);`);
+  db.run('BEGIN');
+  const regs=['Grand Lomé','Maritime','Plateaux','Centrale','Kara','Savanes'];
+  insert(db,'regions',regs.map((n,i)=>[i+1,n]));
+  const men=[],ind=[],epi=[];let iid=1,eid=1;
+  for(let m=1;m<=1500;m++){const rg=ri(1,6),urb=rg===1?1:r()<.28;const pq=rg===1?[2,3,4,5,5]:rg>=5?[1,1,1,2,3]:[1,2,3,4,5];const q=pick(pq);
+    const taille=ri(1,9),chefF=r()<.27,dep=Math.round((taille**.7)*(350000+q*q*190000)*(urb?1.3:1)*(.7+r()*.6)/1000)*1000;
+    men.push([m,rg,urb?'urbain':'rural',taille,chefF?'F':'H',ri(22,78),q,dep]);
+    for(let k=0;k<taille;k++){const lien=k===0?'chef':k===1&&taille>2?'conjoint':'enfant',age=k===0?men[m-1][5]:lien==='conjoint'?ri(20,65):ri(0,30);
+      const sx=k===0?(chefF?'F':'H'):lien==='conjoint'?(chefF?'H':'F'):(r()<.5?'F':'H');
+      const ass=r()<(q*.035+(urb?.06:0)+(age<5?.05:0));ind.push([iid,m,sx,age,lien,ass?1:0]);
+      const ne=r()<(age<5?.55:age>50?.4:.25)?ri(1,2):0;
+      for(let e=0;e<ne;e++){const mal=age<5?pick(['paludisme','paludisme','diarrhée','infection respiratoire']):pick(['paludisme','paludisme','infection respiratoire','blessure','hypertension','diarrhée','autre']);
+        const cons=r()<(.42+q*.08+(ass?.15:0));let lieu=null,rais=null,depe=0;
+        if(cons){lieu=urb?pick(['hôpital public','centre de santé','centre de santé','clinique privée','pharmacie']):pick(['centre de santé','centre de santé','unité de soins périphérique','pharmacie','tradipraticien','hôpital public']);
+          depe=Math.round(({'hôpital public':22000,'clinique privée':45000,'centre de santé':9000,'unité de soins périphérique':6000,'pharmacie':5000,'tradipraticien':4000})[lieu]*2.5*(.4+r()*1.4)*(ass?.35:1)*(r()<.09?7:1)/100)*100}
+        else{rais=pick(q<=2?['manque d\'argent','manque d\'argent','manque d\'argent','trop loin','maladie jugée bénigne','automédication']:['maladie jugée bénigne','automédication','manque d\'argent','manque de temps']);
+          depe=rais==='automédication'?ri(5,30)*100:0}
+        epi.push([eid++,iid,ri(1,12),mal,cons?1:0,lieu,rais,depe])}
+      iid++}}
+  insert(db,'menages',men);insert(db,'individus',ind);insert(db,'episodes',epi);
+  db.run('CREATE INDEX ix_ind_menage ON individus(menage_id);CREATE INDEX ix_epi_ind ON episodes(individu_id)');
+  db.run('COMMIT');return db}
+
+// Base « Surveillance du paludisme » : données hebdomadaires fictives
+function buildPalu(SQL){
+  const{r,ri}=rng(5150),db=new SQL.Database();
+  db.run(`CREATE TABLE districts(district_id INTEGER PRIMARY KEY,nom TEXT,zone TEXT,population INTEGER);
+CREATE TABLE notifications(district_id INTEGER REFERENCES districts,annee INTEGER,semaine INTEGER,tests_realises INTEGER,cas_confirmes INTEGER,deces INTEGER,PRIMARY KEY(district_id,annee,semaine));
+CREATE TABLE campagnes(campagne_id INTEGER PRIMARY KEY,district_id INTEGER REFERENCES districts,date_debut TEXT,moustiquaires INTEGER);
+CREATE TABLE stocks_tdr(district_id INTEGER REFERENCES districts,annee INTEGER,mois INTEGER,tdr_recus INTEGER,ruptures_jours INTEGER);`);
+  db.run('BEGIN');
+  const ds=[['Abori','côtière'],['Bédé','côtière'],['Kpéssi','côtière'],['Lalo','forestière'],['Mango-Est','savane'],['Natou','savane'],['Ossou','forestière'],['Pagala','forestière'],['Sirka','savane'],['Tchala','savane'],['Wogba','côtière'],['Yéli','forestière']];
+  const dist=ds.map((d,i)=>[i+1,d[0],d[1],ri(60,420)*1000]);insert(db,'districts',dist);
+  const camp=[];let cid=1;
+  for(const d of dist)if(r()<.7){const y=r()<.5?2024:2025;camp.push([cid++,d[0],`${y}-${pad2(ri(3,7))}-${pad2(ri(1,28))}`,Math.round(d[3]*(.35+r()*.2))])}
+  insert(db,'campagnes',camp);
+  const notif=[],st=[];
+  for(const d of dist){const base=d[2]==='savane'?11:d[2]==='forestière'?7:5;const c=camp.find(x=>x[1]===d[0]);
+    for(let y=2023;y<=2025;y++)for(let w=1;w<=52;w++){
+      const season=d[2]==='savane'?Math.exp(-(((w-34)/7)**2))*2.6+.25:Math.exp(-(((w-26)/9)**2))*1.6+.5;
+      let eff=1;if(c){const cw=(+c[2].slice(0,4)-2023)*52+Math.ceil(((+c[2].slice(5,7))-1)*4.3);const now=(y-2023)*52+w;if(now>cw)eff=.7}
+      const inc=d[3]/1000*base/52*season*eff*(.8+r()*.4);
+      const cas=Math.round(inc),tests=Math.round(cas/(.25+.35*Math.min(1,season/2.6))*(.9+r()*.2));
+      notif.push([d[0],y,w,Math.max(tests,cas),cas,r()<cas*.0015?ri(1,2):0])}
+    for(let y=2023;y<=2025;y++)for(let m=1;m<=12;m++)st.push([d[0],y,m,ri(8,30)*100,r()<.15?ri(1,14):0])}
+  insert(db,'notifications',notif);insert(db,'stocks_tdr',st);
+  db.run('COMMIT');return db}
+
+// Base « Mutuelle santé » : finance d'une complémentaire fictive
+function buildMutuelle(SQL){
+  const{r,ri,pick}=rng(9090),db=new SQL.Database();
+  db.run(`CREATE TABLE agences(agence_id INTEGER PRIMARY KEY,ville TEXT,region TEXT);
+CREATE TABLE formules(formule_id INTEGER PRIMARY KEY,nom TEXT,cotisation_mensuelle REAL,plafond_annuel REAL,taux_remboursement REAL);
+CREATE TABLE adherents(adherent_id INTEGER PRIMARY KEY,sexe TEXT,annee_naissance INTEGER,agence_id INTEGER REFERENCES agences,formule_id INTEGER REFERENCES formules,date_adhesion TEXT,date_resiliation TEXT);
+CREATE TABLE cotisations(cotisation_id INTEGER PRIMARY KEY,adherent_id INTEGER REFERENCES adherents,mois TEXT,montant REAL,statut TEXT,date_paiement TEXT);
+CREATE TABLE remboursements(remboursement_id INTEGER PRIMARY KEY,adherent_id INTEGER REFERENCES adherents,date_soin TEXT,type_soin TEXT,frais_reels REAL,montant_rembourse REAL);`);
+  db.run('BEGIN');
+  insert(db,'agences',[[1,'Port-Garnier','Littoral'],[2,'Kerlan','Littoral'],[3,'Montbrac','Métropole'],[4,'Pont-Ravel','Bocage'],[5,'Courlay','Vallée'],[6,'Belle-Rive','Métropole']]);
+  const F=[[1,'Essentiel',25,1500,.6],[2,'Confort',48,4000,.8],[3,'Premium',85,10000,.95]];insert(db,'formules',F);
+  const ad=[],co=[],re=[];let cid=1,rid=1;
+  for(let a=1;a<=1400;a++){const age=ri(19,84),f=age>60?pick([1,2,2,3,3]):age<30?pick([1,1,1,2,3]):pick([1,2,2,3]);
+    const y0=pick([2021,2022,2023,2023,2024,2024,2025]),m0=ri(1,12),start=y0*12+m0-1;
+    const quitP=f===1?.012:f===2?.008:.006;let end=null;
+    for(let t=Math.max(start,2023*12);t<2026*12;t++){if(t>start+2&&r()<quitP){end=t;break}}
+    const iso=t=>`${Math.floor(t/12)}-${pad2(t%12+1)}`;
+    ad.push([a,r()<.53?'F':'H',2025-age,ri(1,6),f,`${iso(start)}-${pad2(ri(1,28))}`,end?`${iso(end)}-${pad2(ri(1,28))}`:null]);
+    const fragile=r()<.12;
+    for(let t=Math.max(start,2023*12);t<(end??2026*12);t++){const u=r(),st=u<(fragile?.18:.025)?'impayée':u<(fragile?.38:.09)?'en retard':'payée';
+      co.push([cid++,a,iso(t),F[f-1][2],st,st==='impayée'?null:`${iso(st==='en retard'?t+1:t)}-${pad2(st==='en retard'?ri(10,28):ri(1,9))}`])}
+    const nb=r()<.12?0:Math.round((age>60?9:age>40?6:3.5)*(r()+.5));
+    for(let y=2023;y<=2025;y++){if(Math.floor(start/12)>y||(end&&Math.floor(end/12)<y))continue;
+      for(let k=0;k<nb;k++){const ty=pick(['consultation','consultation','pharmacie','pharmacie','pharmacie','dentaire','optique',age>55&&r()<.3?'hospitalisation':'consultation']);
+        const fr=Math.round(({consultation:45,pharmacie:38,dentaire:260,optique:330,hospitalisation:2400})[ty]*.45*(.5+r()*1.3)*(r()<.03?5:1));
+        re.push([rid++,a,`${y}-${pad2(ri(1,12))}-${pad2(ri(1,28))}`,ty,fr,Math.round(fr*F[f-1][4]*(ty==='optique'&&f===1?.5:1)*100)/100])}}}
+  insert(db,'adherents',ad);insert(db,'cotisations',co);insert(db,'remboursements',re);
+  db.run('CREATE INDEX ix_cot_adh ON cotisations(adherent_id);CREATE INDEX ix_rem_adh ON remboursements(adherent_id)');
+  db.run('COMMIT');return db}
+
+// Thèmes, descriptions des colonnes et défis (n = niveau, o = ordre exigé)
+const THEMES=[
+{id:'ville',nom:'Prévention en ville',build:'buildVille',accroche:'Soins de ville façon SNDS : professionnels libéraux, patients, actes et bilans de prévention, de 2022 à 2025.',
+desc:{communes:['Les communes du territoire',{commune_id:'Identifiant de la commune',nom:'Nom de la commune',region:'Région',population:'Nombre d\'habitants',densite_medicale:'Médecins généralistes pour 10 000 habitants',defavorisation:'Quintile de défavorisation, de 1 (favorisée) à 5 (très défavorisée)',rurale:'1 si la commune est rurale, 0 sinon'}],
+professionnels:['Les professionnels de santé libéraux',{pro_id:'Identifiant du professionnel',profession:'Profession',sexe:'F ou H',annee_naissance:'Année de naissance',commune_id:'Commune d\'exercice (réf. communes)',mode_exercice:'seul, cabinet de groupe ou MSP',adherent_cpts:'1 si adhérent à une CPTS',date_installation:'Date d\'installation'}],
+patients:['Les patients (quelques sexes et médecins traitants manquants)',{patient_id:'Identifiant pseudonymisé',sexe:'F, H ou vide',date_naissance:'Date de naissance',commune_id:'Commune de résidence (réf. communes)',css:'1 si bénéficiaire de la complémentaire santé solidaire',ald:'1 si en affection de longue durée',medecin_traitant_id:'Médecin traitant déclaré (réf. professionnels), vide si aucun'}],
+nomenclature_actes:['Le catalogue des actes (codes inventés)',{code_acte:'Code de l\'acte',libelle:'Libellé',type:'consultation, prévention, vaccination, dépistage, examen ou soin',tarif:'Tarif en euros'}],
+actes:['Les actes facturés : un acte = une ligne',{acte_id:'Identifiant de l\'acte',patient_id:'Patient (réf. patients)',pro_id:'Professionnel qui a réalisé l\'acte (réf. professionnels)',date_acte:'Date de l\'acte',code_acte:'Code (réf. nomenclature_actes), BPV = bilan de prévention',montant:'Montant facturé en euros',montant_rembourse:'Montant remboursé par l\'Assurance maladie'}]},
+defis:[
+{n:1,t:'Les professions de la base',e:'Affiche la liste des professions présentes, sans doublon, par ordre alphabétique.',h:'Le mot DISTINCT supprime les doublons.',s:"SELECT DISTINCT profession\nFROM professionnels\nORDER BY profession;",o:1,x:'FROM choisit la table, SELECT DISTINCT garde chaque profession une seule fois, ORDER BY trie.'},
+{n:1,t:'Les communes les plus défavorisées',e:'Affiche le nom et la densité médicale des communes du quintile de défavorisation 5, de la plus faible densité à la plus forte.',h:'Filtre avec WHERE defavorisation = 5.',s:"SELECT nom, densite_medicale\nFROM communes\nWHERE defavorisation = 5\nORDER BY densite_medicale;",o:1,x:'WHERE garde les communes du dernier quintile, ORDER BY les classe par densité croissante.'},
+{n:1,t:'Le catalogue de la prévention',e:'Affiche le code, le libellé et le tarif des actes de type prévention, vaccination ou dépistage.',h:'IN (\'prévention\', ...) évite d\'enchaîner les OR.',s:"SELECT code_acte, libelle, tarif\nFROM nomenclature_actes\nWHERE type IN ('prévention', 'vaccination', 'dépistage');",x:'IN teste l\'appartenance à une liste de valeurs.'},
+{n:1,t:'Sans médecin traitant',e:'Combien de patients n\'ont pas de médecin traitant déclaré ?',h:'Une valeur manquante se teste avec IS NULL, jamais avec = NULL.',s:"SELECT COUNT(*)\nFROM patients\nWHERE medecin_traitant_id IS NULL;",x:'NULL n\'est égal à rien, pas même à NULL. IS NULL est la seule façon de le repérer.'},
+{n:2,t:'Les effectifs par profession',e:'Affiche chaque profession et son nombre de professionnels, de la plus nombreuse à la moins nombreuse.',h:'GROUP BY profession, puis COUNT(*).',s:"SELECT profession, COUNT(*) AS effectif\nFROM professionnels\nGROUP BY profession\nORDER BY effectif DESC;",o:1,x:'GROUP BY forme un groupe par profession, COUNT(*) compte les lignes de chaque groupe.'},
+{n:2,t:'La part de patients en CSS',e:'Quel pourcentage de patients bénéficie de la complémentaire santé solidaire ? Arrondis à une décimale.',h:'La moyenne d\'une variable 0/1 est une proportion.',s:"SELECT ROUND(100.0 * AVG(css), 1) AS pct_css\nFROM patients;",x:'AVG(css) donne la proportion de 1. On multiplie par 100.0, avec un point, pour garder les décimales.'},
+{n:2,t:'Les bilans par année',e:'Affiche, pour chaque année, le nombre de bilans de prévention (code BPV), par année croissante.',h:'strftime(\'%Y\', date_acte) extrait l\'année.',s:"SELECT strftime('%Y', date_acte) AS annee, COUNT(*) AS bilans\nFROM actes\nWHERE code_acte = 'BPV'\nGROUP BY annee\nORDER BY annee;",o:1,x:'WHERE agit avant le regroupement : on ne garde que les bilans, puis on compte par année.'},
+{n:2,t:'Les professionnels les plus actifs',e:'Affiche le pro_id et le nombre de bilans des professionnels qui en ont réalisé au moins 5, du plus grand nombre au plus petit, puis par pro_id.',h:'Un filtre sur un résultat de COUNT se met dans HAVING.',s:"SELECT pro_id, COUNT(*) AS bilans\nFROM actes\nWHERE code_acte = 'BPV'\nGROUP BY pro_id\nHAVING COUNT(*) >= 5\nORDER BY bilans DESC, pro_id;",o:1,x:'WHERE filtre les lignes avant le regroupement, HAVING filtre les groupes après.'},
+{n:3,t:'Qui fait les bilans ?',e:'Affiche chaque profession et le nombre de bilans réalisés, du plus grand au plus petit.',h:'La profession est dans professionnels, les bilans dans actes : relie-les par pro_id.',s:"SELECT p.profession, COUNT(*) AS bilans\nFROM actes a\nJOIN professionnels p ON p.pro_id = a.pro_id\nWHERE a.code_acte = 'BPV'\nGROUP BY p.profession\nORDER BY bilans DESC;",o:1,x:'JOIN rattache à chaque acte la ligne du professionnel qui l\'a réalisé.'},
+{n:3,t:'Les médecins sans aucun bilan',e:'Combien de médecins généralistes n\'ont réalisé aucun bilan de prévention ?',h:'LEFT JOIN avec la condition BPV dans le ON, puis garde les lignes sans correspondance.',s:"SELECT COUNT(*)\nFROM professionnels p\nLEFT JOIN actes a\n  ON a.pro_id = p.pro_id AND a.code_acte = 'BPV'\nWHERE p.profession = 'médecin généraliste'\n  AND a.acte_id IS NULL;",x:'Le LEFT JOIN garde tous les médecins. Ceux sans bilan ont des colonnes d\'actes vides, que IS NULL repère. NOT EXISTS donne le même résultat.'},
+{n:3,t:'La dépense remboursée par région',e:'Affiche, pour 2025, le total remboursé par région de résidence du patient, arrondi à l\'euro, du plus grand au plus petit.',h:'Trois tables : actes, patients, communes.',s:"SELECT c.region, ROUND(SUM(a.montant_rembourse)) AS rembourse\nFROM actes a\nJOIN patients pa ON pa.patient_id = a.patient_id\nJOIN communes c ON c.commune_id = pa.commune_id\nWHERE a.date_acte BETWEEN '2025-01-01' AND '2025-12-31'\nGROUP BY c.region\nORDER BY rembourse DESC;",o:1,x:'On remonte de l\'acte au patient, puis du patient à sa commune, pour connaître la région.'},
+{n:4,t:'Avant et après le dispositif',e:'Pour chaque année, affiche deux colonnes : le nombre de bilans (BPV) et le nombre des autres actes de vaccination ou de dépistage. Par année croissante.',h:'SUM(CASE WHEN ... THEN 1 ELSE 0 END) compte sous condition.',s:"SELECT strftime('%Y', a.date_acte) AS annee,\n  SUM(CASE WHEN n.type = 'prévention' THEN 1 ELSE 0 END) AS bilans,\n  SUM(CASE WHEN n.type IN ('vaccination', 'dépistage') THEN 1 ELSE 0 END) AS autres\nFROM actes a\nJOIN nomenclature_actes n ON n.code_acte = a.code_acte\nGROUP BY annee\nORDER BY annee;",o:1,x:'Le CASE transforme chaque ligne en 1 ou 0 selon sa catégorie, et SUM additionne. C\'est un tableau croisé en SQL.'},
+{n:4,t:'Le gradient social du recours',e:'Pour chaque quintile de défavorisation, affiche le pourcentage de patients ayant eu au moins un bilan, arrondi à une décimale, par quintile croissant.',h:'Mets la condition BPV dans le ON du LEFT JOIN, pas dans le WHERE, sinon tu perds les patients sans bilan.',s:"SELECT c.defavorisation,\n  ROUND(100.0 * COUNT(DISTINCT a.patient_id) / COUNT(DISTINCT p.patient_id), 1) AS pct_bilan\nFROM patients p\nJOIN communes c ON c.commune_id = p.commune_id\nLEFT JOIN actes a\n  ON a.patient_id = p.patient_id AND a.code_acte = 'BPV'\nGROUP BY c.defavorisation\nORDER BY c.defavorisation;",o:1,x:'COUNT(DISTINCT a.patient_id) ignore les NULL du LEFT JOIN : il ne compte que les patients avec bilan. Le recours baisse quand la défavorisation monte.'},
+{n:4,t:'Le champion de chaque région',e:'Pour chaque région d\'exercice, affiche le professionnel qui a réalisé le plus de bilans (région, pro_id, profession, bilans). En cas d\'égalité, garde le plus petit pro_id. Trie par région.',h:'ROW_NUMBER() OVER (PARTITION BY region ORDER BY ...) numérote dans chaque région.',s:"WITH t AS (\n  SELECT c.region, p.pro_id, p.profession, COUNT(*) AS bilans,\n    ROW_NUMBER() OVER (PARTITION BY c.region ORDER BY COUNT(*) DESC, p.pro_id) AS rang\n  FROM actes a\n  JOIN professionnels p ON p.pro_id = a.pro_id\n  JOIN communes c ON c.commune_id = p.commune_id\n  WHERE a.code_acte = 'BPV'\n  GROUP BY c.region, p.pro_id, p.profession\n)\nSELECT region, pro_id, profession, bilans\nFROM t\nWHERE rang = 1\nORDER BY region;",o:1,x:'La fonction de fenêtre classe les professionnels dans chaque région sans fusionner les lignes. On garde ensuite le rang 1.'},
+{n:4,t:'MSP ou exercice seul',e:'Pour les médecins généralistes, affiche le mode d\'exercice et le nombre moyen de bilans par médecin, en comptant ceux qui n\'en font aucun. Arrondis à deux décimales, du plus grand au plus petit.',h:'Compte d\'abord les bilans de chaque médecin avec un LEFT JOIN, puis fais la moyenne par mode.',s:"WITH m AS (\n  SELECT p.pro_id, p.mode_exercice, COUNT(a.acte_id) AS bilans\n  FROM professionnels p\n  LEFT JOIN actes a ON a.pro_id = p.pro_id AND a.code_acte = 'BPV'\n  WHERE p.profession = 'médecin généraliste'\n  GROUP BY p.pro_id, p.mode_exercice\n)\nSELECT mode_exercice, ROUND(AVG(bilans), 2) AS moyenne\nFROM m\nGROUP BY mode_exercice\nORDER BY moyenne DESC;",o:1,x:'Sans le LEFT JOIN, les médecins à zéro bilan disparaîtraient et la moyenne serait gonflée. Attention, c\'est une association, pas un effet de la MSP.'}]},
+
+{id:'hopital',nom:'Hôpital',build:'buildHopital',accroche:'Séjours hospitaliers façon PMSI : établissements, diagnostics, durées, coûts et actes, de 2023 à 2025.',
+desc:{etablissements:['Les établissements de santé',{etab_id:'Identifiant',nom:'Nom',statut:'public ou privé',region:'Région',lits:'Nombre de lits'}],
+patients:['Les patients hospitalisés',{patient_id:'Identifiant pseudonymisé',sexe:'F ou H',annee_naissance:'Année de naissance',region:'Région de résidence'}],
+diagnostics:['Les diagnostics principaux (CIM-10)',{code_cim:'Code CIM-10',libelle:'Libellé',chapitre:'Grand chapitre'}],
+sejours:['Les séjours : un séjour = une ligne',{sejour_id:'Identifiant du séjour',patient_id:'Patient (réf. patients)',etab_id:'Établissement (réf. etablissements)',date_entree:'Date d\'entrée',date_sortie:'Date de sortie',code_cim:'Diagnostic principal (réf. diagnostics)',mode_entree:'urgences ou programmé',mode_sortie:'domicile, transfert ou décès',cout:'Coût du séjour en euros'}],
+actes_hospitaliers:['Les actes réalisés pendant les séjours',{acte_id:'Identifiant',sejour_id:'Séjour (réf. sejours)',libelle:'Libellé de l\'acte',date_acte:'Date de l\'acte'}]},
+defis:[
+{n:1,t:'Les établissements privés',e:'Affiche le nom et le nombre de lits des établissements privés, du plus grand au plus petit.',h:'WHERE statut = \'privé\'.',s:"SELECT nom, lits\nFROM etablissements\nWHERE statut = 'privé'\nORDER BY lits DESC;",o:1,x:'Un filtre simple, puis un tri décroissant.'},
+{n:1,t:'Les longs séjours',e:'Combien de séjours ont duré plus de 15 jours ?',h:'julianday(date_sortie) - julianday(date_entree) donne la durée en jours.',s:"SELECT COUNT(*)\nFROM sejours\nWHERE julianday(date_sortie) - julianday(date_entree) > 15;",x:'SQLite stocke les dates en texte. julianday les convertit en nombre de jours pour les soustraire.'},
+{n:1,t:'Les décès hospitaliers',e:'Combien de séjours se sont terminés par un décès ?',h:'Regarde la colonne mode_sortie.',s:"SELECT COUNT(*)\nFROM sejours\nWHERE mode_sortie = 'décès';",x:'COUNT(*) compte les lignes qui passent le filtre.'},
+{n:2,t:'Urgences ou programmé',e:'Affiche le mode d\'entrée et le nombre de séjours correspondants.',h:'GROUP BY mode_entree.',s:"SELECT mode_entree, COUNT(*) AS sejours\nFROM sejours\nGROUP BY mode_entree;",x:'Un groupe par mode d\'entrée, un comptage par groupe.'},
+{n:2,t:'La durée moyenne par diagnostic',e:'Affiche chaque code CIM et sa durée moyenne de séjour en jours, arrondie à une décimale, de la plus longue à la plus courte, puis par code.',h:'AVG sur la différence des julianday.',s:"SELECT code_cim,\n  ROUND(AVG(julianday(date_sortie) - julianday(date_entree)), 1) AS dms\nFROM sejours\nGROUP BY code_cim\nORDER BY dms DESC, code_cim;",o:1,x:'La durée moyenne de séjour (DMS) est un indicateur classique de l\'activité hospitalière.'},
+{n:2,t:'Le coût par établissement',e:'Affiche l\'etab_id et le coût total des séjours, du plus élevé au plus faible.',h:'SUM(cout).',s:"SELECT etab_id, SUM(cout) AS cout_total\nFROM sejours\nGROUP BY etab_id\nORDER BY cout_total DESC;",o:1,x:'SUM additionne les coûts de chaque groupe.'},
+{n:3,t:'Le coût moyen par chapitre',e:'Affiche chaque chapitre de la CIM et le coût moyen d\'un séjour, arrondi à l\'euro, du plus cher au moins cher.',h:'Le chapitre est dans diagnostics.',s:"SELECT d.chapitre, ROUND(AVG(s.cout)) AS cout_moyen\nFROM sejours s\nJOIN diagnostics d ON d.code_cim = s.code_cim\nGROUP BY d.chapitre\nORDER BY cout_moyen DESC;",o:1,x:'La jointure apporte le chapitre, le regroupement se fait dessus.'},
+{n:3,t:'Les séjours sans acte',e:'Combien de séjours n\'ont aucun acte hospitalier enregistré ?',h:'NOT EXISTS (SELECT 1 FROM actes_hospitaliers ...).',s:"SELECT COUNT(*)\nFROM sejours s\nWHERE NOT EXISTS (\n  SELECT 1 FROM actes_hospitaliers a\n  WHERE a.sejour_id = s.sejour_id\n);",x:'NOT EXISTS garde les séjours pour lesquels la sous-requête ne trouve aucune ligne.'},
+{n:3,t:'Fractures du fémur après 80 ans',e:'Combien de patients différents ont été hospitalisés pour une fracture du fémur (S72) à 80 ans ou plus, l\'âge étant calculé à l\'année d\'entrée ?',h:'Âge = année de date_entree moins annee_naissance. Pense à COUNT(DISTINCT ...).',s:"SELECT COUNT(DISTINCT s.patient_id)\nFROM sejours s\nJOIN patients p ON p.patient_id = s.patient_id\nWHERE s.code_cim = 'S72'\n  AND CAST(strftime('%Y', s.date_entree) AS INTEGER) - p.annee_naissance >= 80;",x:'Un patient peut avoir plusieurs séjours. DISTINCT évite de le compter deux fois.'},
+{n:4,t:'Les réhospitalisations à 30 jours',e:'Combien de séjours sont suivis d\'un nouveau séjour du même patient qui commence au plus 30 jours après la sortie ?',h:'LEAD(date_entree) OVER (PARTITION BY patient_id ORDER BY date_entree) donne l\'entrée suivante.',s:"WITH s AS (\n  SELECT sejour_id, date_sortie,\n    LEAD(date_entree) OVER (PARTITION BY patient_id ORDER BY date_entree) AS entree_suivante\n  FROM sejours\n)\nSELECT COUNT(*)\nFROM s\nWHERE julianday(entree_suivante) - julianday(date_sortie) BETWEEN 0 AND 30;",x:'LEAD lit la ligne suivante dans le parcours du patient. Les réhospitalisations précoces sont un indicateur de qualité des soins.'},
+{n:4,t:'Le diagnostic phare de chaque établissement',e:'Pour chaque établissement, affiche son nom, le code CIM le plus fréquent et son nombre de séjours. En cas d\'égalité, garde le code le plus petit dans l\'ordre alphabétique. Trie par nom.',h:'Compte par établissement et code, puis numérote avec ROW_NUMBER.',s:"WITH t AS (\n  SELECT e.nom, s.code_cim, COUNT(*) AS n,\n    ROW_NUMBER() OVER (PARTITION BY e.etab_id ORDER BY COUNT(*) DESC, s.code_cim) AS rang\n  FROM sejours s\n  JOIN etablissements e ON e.etab_id = s.etab_id\n  GROUP BY e.etab_id, e.nom, s.code_cim\n)\nSELECT nom, code_cim, n\nFROM t\nWHERE rang = 1\nORDER BY nom;",o:1,x:'Le regroupement compte, la fenêtre classe dans chaque établissement.'},
+{n:4,t:'Les urgences mois par mois',e:'Pour 2025, affiche chaque mois (01 à 12), le nombre d\'entrées par les urgences et le cumul depuis janvier.',h:'SUM(COUNT(*)) OVER (ORDER BY mois) calcule un cumul.',s:"SELECT strftime('%m', date_entree) AS mois,\n  COUNT(*) AS urgences,\n  SUM(COUNT(*)) OVER (ORDER BY strftime('%m', date_entree)) AS cumul\nFROM sejours\nWHERE mode_entree = 'urgences'\n  AND date_entree BETWEEN '2025-01-01' AND '2025-12-31'\nGROUP BY mois\nORDER BY mois;",o:1,x:'La fenêtre s\'applique après le GROUP BY : elle additionne les comptes mensuels au fil des mois.'}]},
+
+{id:'togo',nom:'Ménages et santé au Togo',build:'buildTogo',accroche:'Enquête ménages fictive : épisodes de maladie, recours aux soins, dépenses de santé et assurance.',
+desc:{regions:['Les régions',{region_id:'Identifiant',nom:'Nom de la région'}],
+menages:['Les ménages enquêtés',{menage_id:'Identifiant du ménage',region_id:'Région (réf. regions)',milieu:'urbain ou rural',taille:'Nombre de membres',chef_sexe:'Sexe du chef de ménage',chef_age:'Âge du chef de ménage',quintile:'Quintile de niveau de vie, de 1 (plus pauvres) à 5',depense_annuelle:'Dépense totale annuelle du ménage en FCFA'}],
+individus:['Les membres des ménages',{individu_id:'Identifiant',menage_id:'Ménage (réf. menages)',sexe:'F ou H',age:'Âge en années',lien:'chef, conjoint ou enfant',assure:'1 si couvert par une assurance santé'}],
+episodes:['Les épisodes de maladie des 12 derniers mois',{episode_id:'Identifiant',individu_id:'Individu malade (réf. individus)',mois:'Mois de l\'épisode',maladie:'Type de maladie',a_consulte:'1 si un recours aux soins a eu lieu',lieu:'Lieu de soins, vide si pas de recours',raison_non_recours:'Raison du non-recours, vide si recours',depense:'Dépense directe de santé en FCFA'}]},
+defis:[
+{n:1,t:'Les femmes chefs de ménage en milieu rural',e:'Combien de ménages ruraux sont dirigés par une femme ?',h:'Deux conditions reliées par AND.',s:"SELECT COUNT(*)\nFROM menages\nWHERE milieu = 'rural' AND chef_sexe = 'F';",x:'AND exige que les deux conditions soient vraies.'},
+{n:1,t:'Le paludisme sans soins',e:'Combien d\'épisodes de paludisme n\'ont donné lieu à aucun recours aux soins ?',h:'maladie = \'paludisme\' AND a_consulte = 0.',s:"SELECT COUNT(*)\nFROM episodes\nWHERE maladie = 'paludisme' AND a_consulte = 0;",x:'Un filtre sur deux colonnes.'},
+{n:1,t:'Les lieux de soins',e:'Affiche la liste des lieux de soins cités, sans doublon et sans valeur vide, par ordre alphabétique.',h:'DISTINCT et IS NOT NULL.',s:"SELECT DISTINCT lieu\nFROM episodes\nWHERE lieu IS NOT NULL\nORDER BY lieu;",o:1,x:'Sans le filtre IS NOT NULL, une ligne vide apparaîtrait pour les épisodes sans recours.'},
+{n:2,t:'Le recours par maladie',e:'Pour chaque maladie, affiche le pourcentage d\'épisodes avec recours aux soins, arrondi à une décimale, du plus élevé au plus faible.',h:'a_consulte vaut 0 ou 1 : sa moyenne est une proportion.',s:"SELECT maladie, ROUND(100.0 * AVG(a_consulte), 1) AS pct_recours\nFROM episodes\nGROUP BY maladie\nORDER BY pct_recours DESC;",o:1,x:'La moyenne d\'une indicatrice donne directement un taux.'},
+{n:2,t:'Pourquoi ne pas se soigner ?',e:'Affiche chaque raison de non-recours et son nombre d\'épisodes, de la plus fréquente à la moins fréquente.',h:'Exclus les valeurs vides avant de regrouper.',s:"SELECT raison_non_recours, COUNT(*) AS episodes\nFROM episodes\nWHERE raison_non_recours IS NOT NULL\nGROUP BY raison_non_recours\nORDER BY episodes DESC;",o:1,x:'Le manque d\'argent est-il la première raison ? C\'est la question du renoncement aux soins pour raison financière.'},
+{n:2,t:'Combien coûte chaque lieu ?',e:'Pour chaque lieu de soins, affiche la dépense moyenne par épisode, arrondie au franc, de la plus élevée à la plus faible.',h:'GROUP BY lieu, en excluant les épisodes sans lieu.',s:"SELECT lieu, ROUND(AVG(depense)) AS depense_moyenne\nFROM episodes\nWHERE lieu IS NOT NULL\nGROUP BY lieu\nORDER BY depense_moyenne DESC;",o:1,x:'Le filtre retire les épisodes sans recours, qui fausseraient la moyenne.'},
+{n:3,t:'Le recours selon le niveau de vie',e:'Pour chaque quintile, affiche le pourcentage d\'épisodes avec recours aux soins, arrondi à une décimale, par quintile croissant.',h:'Le quintile est dans menages : episodes, individus puis menages.',s:"SELECT m.quintile, ROUND(100.0 * AVG(e.a_consulte), 1) AS pct_recours\nFROM episodes e\nJOIN individus i ON i.individu_id = e.individu_id\nJOIN menages m ON m.menage_id = i.menage_id\nGROUP BY m.quintile\nORDER BY m.quintile;",o:1,x:'On remonte de l\'épisode à l\'individu, puis au ménage. Le recours monte avec le niveau de vie.'},
+{n:3,t:'L\'assurance par région',e:'Pour chaque région, affiche son nom et le pourcentage d\'individus assurés, arrondi à une décimale, du plus élevé au plus faible.',h:'individus, menages, regions.',s:"SELECT r.nom, ROUND(100.0 * AVG(i.assure), 1) AS pct_assures\nFROM individus i\nJOIN menages m ON m.menage_id = i.menage_id\nJOIN regions r ON r.region_id = m.region_id\nGROUP BY r.nom\nORDER BY pct_assures DESC;",o:1,x:'Deux jointures pour passer de l\'individu à sa région.'},
+{n:3,t:'Les ménages qui dépensent le plus',e:'Affiche les 10 ménages dont la dépense de santé totale est la plus élevée (menage_id, total), puis par menage_id en cas d\'égalité.',h:'Somme des dépenses des épisodes, regroupée par ménage, puis LIMIT 10.',s:"SELECT i.menage_id, SUM(e.depense) AS total\nFROM episodes e\nJOIN individus i ON i.individu_id = e.individu_id\nGROUP BY i.menage_id\nORDER BY total DESC, i.menage_id\nLIMIT 10;",o:1,x:'LIMIT coupe le résultat après le tri.'},
+{n:4,t:'Les dépenses catastrophiques',e:'Quel pourcentage des ménages a consacré plus de 10 % de sa dépense annuelle à la santé ? Compte tous les ménages, y compris ceux sans dépense. Arrondis à une décimale.',h:'Calcule la dépense de santé de chaque ménage dans une sous-requête, puis rattache-la à tous les ménages avec un LEFT JOIN.',s:"WITH sante AS (\n  SELECT i.menage_id, SUM(e.depense) AS dep_sante\n  FROM episodes e\n  JOIN individus i ON i.individu_id = e.individu_id\n  GROUP BY i.menage_id\n)\nSELECT ROUND(100.0 * AVG(CASE WHEN COALESCE(s.dep_sante, 0) > 0.10 * m.depense_annuelle THEN 1 ELSE 0 END), 1) AS pct_catastrophique\nFROM menages m\nLEFT JOIN sante s ON s.menage_id = m.menage_id;",x:'C\'est l\'indicateur de l\'ODD 3.8.2 au seuil de 10 %. COALESCE remplace par 0 la dépense des ménages sans épisode.'},
+{n:4,t:'Le poids de la santé par quintile',e:'Pour chaque quintile, affiche la part de la dépense de santé dans la dépense totale des ménages, en pourcentage arrondi à deux décimales, par quintile croissant.',h:'Fais la somme de la santé et la somme des budgets au niveau du ménage d\'abord, sinon le budget est compté une fois par épisode.',s:"WITH sante AS (\n  SELECT i.menage_id, SUM(e.depense) AS dep_sante\n  FROM episodes e\n  JOIN individus i ON i.individu_id = e.individu_id\n  GROUP BY i.menage_id\n)\nSELECT m.quintile,\n  ROUND(100.0 * SUM(COALESCE(s.dep_sante, 0)) / SUM(m.depense_annuelle), 2) AS part_sante\nFROM menages m\nLEFT JOIN sante s ON s.menage_id = m.menage_id\nGROUP BY m.quintile\nORDER BY m.quintile;",o:1,x:'Le piège du double comptage : joindre directement les épisodes aux ménages répéterait le budget du ménage à chaque épisode.'},
+{n:4,t:'Le classement du non-recours',e:'Pour chaque région, affiche son nom, le pourcentage d\'épisodes sans recours (arrondi à une décimale) et son rang, 1 pour le taux le plus élevé. Trie par rang.',h:'RANK() OVER (ORDER BY taux DESC).',s:"WITH t AS (\n  SELECT r.nom, ROUND(100.0 * AVG(1 - e.a_consulte), 1) AS pct_non_recours\n  FROM episodes e\n  JOIN individus i ON i.individu_id = e.individu_id\n  JOIN menages m ON m.menage_id = i.menage_id\n  JOIN regions r ON r.region_id = m.region_id\n  GROUP BY r.nom\n)\nSELECT nom, pct_non_recours,\n  RANK() OVER (ORDER BY pct_non_recours DESC) AS rang\nFROM t\nORDER BY rang, nom;",o:1,x:'RANK donne le même rang aux ex aequo, puis saute des places. ROW_NUMBER, lui, ne laisse jamais d\'égalité.'}]},
+
+{id:'palu',nom:'Surveillance du paludisme',build:'buildPalu',accroche:'Notifications hebdomadaires fictives de 12 districts, de 2023 à 2025, avec campagnes de moustiquaires et stocks de tests.',
+desc:{districts:['Les districts sanitaires',{district_id:'Identifiant',nom:'Nom du district',zone:'côtière, forestière ou savane',population:'Population couverte'}],
+notifications:['Les notifications : un district, une semaine = une ligne',{district_id:'District (réf. districts)',annee:'Année',semaine:'Semaine de 1 à 52',tests_realises:'Tests de diagnostic réalisés',cas_confirmes:'Cas confirmés',deces:'Décès notifiés'}],
+campagnes:['Les campagnes de distribution de moustiquaires',{campagne_id:'Identifiant',district_id:'District (réf. districts)',date_debut:'Début de la campagne',moustiquaires:'Moustiquaires distribuées'}],
+stocks_tdr:['Les stocks mensuels de tests rapides (TDR)',{district_id:'District (réf. districts)',annee:'Année',mois:'Mois',tdr_recus:'Tests reçus',ruptures_jours:'Jours de rupture de stock'}]},
+defis:[
+{n:1,t:'Les districts de savane',e:'Affiche le nom et la population des districts de la zone savane, du plus peuplé au moins peuplé.',h:'WHERE zone = \'savane\'.',s:"SELECT nom, population\nFROM districts\nWHERE zone = 'savane'\nORDER BY population DESC;",o:1,x:'Un filtre puis un tri.'},
+{n:1,t:'Les semaines endeuillées',e:'Combien de couples district-semaine comptent au moins un décès ?',h:'Chaque ligne de notifications est un district une semaine donnée.',s:"SELECT COUNT(*)\nFROM notifications\nWHERE deces > 0;",x:'On compte des lignes, donc des couples district-semaine.'},
+{n:2,t:'Les cas par année',e:'Affiche chaque année et le total des cas confirmés, par année croissante.',h:'SUM(cas_confirmes) par année.',s:"SELECT annee, SUM(cas_confirmes) AS cas\nFROM notifications\nGROUP BY annee\nORDER BY annee;",o:1,x:'Un total par groupe.'},
+{n:2,t:'Le taux de positivité',e:'Pour 2025, affiche chaque district_id et son taux de positivité (cas confirmés sur tests réalisés, en %), arrondi à une décimale, du plus élevé au plus faible.',h:'Fais le rapport des sommes, pas la moyenne des rapports hebdomadaires.',s:"SELECT district_id,\n  ROUND(100.0 * SUM(cas_confirmes) / SUM(tests_realises), 1) AS positivite\nFROM notifications\nWHERE annee = 2025\nGROUP BY district_id\nORDER BY positivite DESC;",o:1,x:'Le rapport des sommes pondère chaque semaine par son nombre de tests. La moyenne des taux hebdomadaires donnerait autant de poids à une semaine calme qu\'à une semaine chargée.'},
+{n:3,t:'L\'incidence par district',e:'Pour 2025, affiche le nom de chaque district et son incidence pour 1 000 habitants, arrondie à une décimale, de la plus forte à la plus faible, puis par nom.',h:'La population est dans districts.',s:"SELECT d.nom,\n  ROUND(1000.0 * SUM(n.cas_confirmes) / d.population, 1) AS incidence\nFROM notifications n\nJOIN districts d ON d.district_id = n.district_id\nWHERE n.annee = 2025\nGROUP BY d.district_id, d.nom, d.population\nORDER BY incidence DESC, d.nom;",o:1,x:'Rapporter les cas à la population permet de comparer des districts de tailles différentes.'},
+{n:3,t:'Les districts sans campagne',e:'Affiche le nom des districts qui n\'ont eu aucune campagne de moustiquaires, par ordre alphabétique.',h:'LEFT JOIN campagnes, puis garde les lignes sans campagne.',s:"SELECT d.nom\nFROM districts d\nLEFT JOIN campagnes c ON c.district_id = d.district_id\nWHERE c.campagne_id IS NULL\nORDER BY d.nom;",o:1,x:'Le LEFT JOIN garde tous les districts, IS NULL repère ceux sans correspondance.'},
+{n:3,t:'Les ruptures de tests par zone',e:'Affiche chaque zone et le total des jours de rupture de TDR sur toute la période, du plus grand au plus petit.',h:'stocks_tdr et districts.',s:"SELECT d.zone, SUM(s.ruptures_jours) AS jours_rupture\nFROM stocks_tdr s\nJOIN districts d ON d.district_id = s.district_id\nGROUP BY d.zone\nORDER BY jours_rupture DESC;",o:1,x:'Une rupture de tests fait baisser les cas notifiés sans que la maladie recule : un piège classique de la surveillance.'},
+{n:4,t:'La semaine du pic',e:'Pour 2025, affiche pour chaque district son nom, la semaine où les cas ont été les plus nombreux et ce nombre. En cas d\'égalité, garde la semaine la plus précoce. Trie par nom.',h:'ROW_NUMBER() OVER (PARTITION BY district ORDER BY cas DESC, semaine).',s:"WITH t AS (\n  SELECT d.nom, n.semaine, n.cas_confirmes,\n    ROW_NUMBER() OVER (PARTITION BY n.district_id ORDER BY n.cas_confirmes DESC, n.semaine) AS rang\n  FROM notifications n\n  JOIN districts d ON d.district_id = n.district_id\n  WHERE n.annee = 2025\n)\nSELECT nom, semaine, cas_confirmes\nFROM t\nWHERE rang = 1\nORDER BY nom;",o:1,x:'Les districts de savane ont leur pic plus tard dans l\'année, pendant la saison des pluies.'},
+{n:4,t:'La moyenne mobile',e:'Pour le district de Sirka en 2025, affiche chaque semaine, ses cas et la moyenne mobile des cas sur 4 semaines (la semaine et les 3 précédentes), arrondie à une décimale.',h:'AVG(...) OVER (ORDER BY semaine ROWS BETWEEN 3 PRECEDING AND CURRENT ROW).',s:"SELECT n.semaine, n.cas_confirmes,\n  ROUND(AVG(n.cas_confirmes) OVER (ORDER BY n.semaine ROWS BETWEEN 3 PRECEDING AND CURRENT ROW), 1) AS moyenne_4s\nFROM notifications n\nJOIN districts d ON d.district_id = n.district_id\nWHERE d.nom = 'Sirka' AND n.annee = 2025\nORDER BY n.semaine;",o:1,x:'La moyenne mobile lisse les variations d\'une semaine à l\'autre et fait ressortir la tendance.'},
+{n:4,t:'L\'évolution d\'une année sur l\'autre',e:'Pour chaque district et chaque année à partir de 2024, affiche district_id, annee, le total des cas et la variation en % par rapport à l\'année précédente, arrondie à une décimale. Trie par district puis par année.',h:'LAG(cas) OVER (PARTITION BY district_id ORDER BY annee) donne le total de l\'année précédente.',s:"WITH t AS (\n  SELECT district_id, annee, SUM(cas_confirmes) AS cas\n  FROM notifications\n  GROUP BY district_id, annee\n), v AS (\n  SELECT district_id, annee, cas,\n    LAG(cas) OVER (PARTITION BY district_id ORDER BY annee) AS cas_avant\n  FROM t\n)\nSELECT district_id, annee, cas,\n  ROUND(100.0 * (cas - cas_avant) / cas_avant, 1) AS variation\nFROM v\nWHERE cas_avant IS NOT NULL\nORDER BY district_id, annee;",o:1,x:'LAG lit l\'année précédente du même district. Les districts couverts par une campagne de moustiquaires baissent plus après la distribution.'}]}];
+
+// Défis supplémentaires, puis tri par niveau
+THEMES[0].defis.push(
+{n:1,t:'Les cinq communes les plus peuplées',e:'Affiche le nom et la population des cinq communes les plus peuplées, de la plus peuplée à la moins peuplée.',h:'ORDER BY ... DESC puis LIMIT 5.',s:"SELECT nom, population\nFROM communes\nORDER BY population DESC\nLIMIT 5;",o:1,x:'LIMIT s\'applique en dernier, après le tri.'},
+{n:1,t:'Les installations anciennes',e:'Combien de professionnels se sont installés avant le 1er janvier 2000 ?',h:'Les dates au format AAAA-MM-JJ se comparent comme du texte.',s:"SELECT COUNT(*)\nFROM professionnels\nWHERE date_installation < '2000-01-01';",x:'Le format ISO (année, mois, jour) permet de comparer des dates avec < et >.'},
+{n:1,t:'Les sages-femmes en MSP',e:'Combien de sages-femmes exercent en maison de santé pluriprofessionnelle ?',h:'Deux conditions avec AND.',s:"SELECT COUNT(*)\nFROM professionnels\nWHERE profession = 'sage-femme' AND mode_exercice = 'MSP';",x:'Chaque condition réduit l\'ensemble des lignes gardées.'},
+{n:1,t:'Les communes des saints',e:'Affiche le nom des communes dont le nom commence par « Saint », par ordre alphabétique.',h:'LIKE \'Saint%\' : le % remplace n\'importe quelle suite de caractères.',s:"SELECT nom\nFROM communes\nWHERE nom LIKE 'Saint%'\nORDER BY nom;",o:1,x:'LIKE cherche un motif. % veut dire « n\'importe quoi ensuite ».'},
+{n:2,t:'Les patients par sexe',e:'Affiche chaque valeur de sexe, y compris la valeur vide, et le nombre de patients correspondants.',h:'GROUP BY sexe : les valeurs vides forment leur propre groupe.',s:"SELECT sexe, COUNT(*) AS patients\nFROM patients\nGROUP BY sexe;",x:'NULL forme un groupe à part. Repérer les valeurs manquantes est la première étape du nettoyage.'},
+{n:2,t:'L\'âge des professionnels',e:'Affiche chaque profession et l\'âge moyen de ses membres en 2025, arrondi à une décimale, du plus âgé au plus jeune.',h:'Âge = 2025 - annee_naissance.',s:"SELECT profession, ROUND(AVG(2025 - annee_naissance), 1) AS age_moyen\nFROM professionnels\nGROUP BY profession\nORDER BY age_moyen DESC;",o:1,x:'On peut calculer à l\'intérieur d\'une fonction d\'agrégat.'},
+{n:2,t:'Le remboursement moyen par acte',e:'Affiche chaque code d\'acte et son montant moyen remboursé, arrondi au centime, par code alphabétique.',h:'AVG(montant_rembourse) par code_acte.',s:"SELECT code_acte, ROUND(AVG(montant_rembourse), 2) AS moyenne\nFROM actes\nGROUP BY code_acte\nORDER BY code_acte;",o:1,x:'Le remboursement varie pour un même acte selon que le patient est en ALD ou en CSS.'},
+{n:2,t:'Rural ou urbain',e:'Pour les communes rurales (1) et urbaines (0), affiche le nombre de communes et la densité médicale moyenne, arrondie à une décimale.',h:'GROUP BY rurale, avec deux agrégats.',s:"SELECT rurale, COUNT(*) AS communes, ROUND(AVG(densite_medicale), 1) AS densite\nFROM communes\nGROUP BY rurale;",x:'Plusieurs agrégats peuvent cohabiter dans le même SELECT.'},
+{n:3,t:'Suivis hors de leur commune',e:'Combien de patients ont un médecin traitant qui exerce dans une autre commune que la leur ?',h:'Joins patients et professionnels sur le médecin traitant, puis compare les deux commune_id.',s:"SELECT COUNT(*)\nFROM patients pa\nJOIN professionnels pr ON pr.pro_id = pa.medecin_traitant_id\nWHERE pr.commune_id <> pa.commune_id;",x:'Une jointure peut relier deux colonnes de noms différents. Les patients sans médecin traitant disparaissent avec un JOIN simple.'},
+{n:3,t:'Les bilans et la CPTS',e:'Affiche, selon l\'adhésion à une CPTS (0 ou 1), le nombre de bilans réalisés par les professionnels.',h:'actes joint à professionnels, groupé par adherent_cpts.',s:"SELECT p.adherent_cpts, COUNT(*) AS bilans\nFROM actes a\nJOIN professionnels p ON p.pro_id = a.pro_id\nWHERE a.code_acte = 'BPV'\nGROUP BY p.adherent_cpts;",x:'Un total brut dépend aussi du nombre de professionnels de chaque groupe. Il faudrait le rapporter aux effectifs pour comparer.'},
+{n:4,t:'Les suites du bilan',e:'Parmi les patients qui ont eu un bilan, quel pourcentage a eu un vaccin, un frottis ou un kit de dépistage dans les 180 jours suivants ? Arrondis à une décimale.',h:'EXISTS avec une condition sur l\'écart entre les deux dates.',s:"SELECT ROUND(100.0 * AVG(CASE WHEN EXISTS (\n    SELECT 1 FROM actes s\n    WHERE s.patient_id = b.patient_id\n      AND s.code_acte IN ('VAC', 'FCU', 'KDC')\n      AND julianday(s.date_acte) - julianday(b.date_acte) BETWEEN 1 AND 180\n  ) THEN 1 ELSE 0 END), 1) AS pct_suites\nFROM actes b\nWHERE b.code_acte = 'BPV';",x:'C\'est une première mesure de ce que le bilan déclenche. Sans groupe de comparaison, ce n\'est pas un effet.'},
+{n:4,t:'Les communes championnes',e:'Affiche les cinq communes avec le plus de bilans pour 1 000 patients résidents (nom, taux arrondi à une décimale), du plus haut au plus bas, puis par nom.',h:'Compte les patients et les bilans par commune avec un LEFT JOIN, puis divise.',s:"SELECT c.nom,\n  ROUND(1000.0 * COUNT(a.acte_id) / COUNT(DISTINCT p.patient_id), 1) AS taux\nFROM communes c\nJOIN patients p ON p.commune_id = c.commune_id\nLEFT JOIN actes a ON a.patient_id = p.patient_id AND a.code_acte = 'BPV'\nGROUP BY c.commune_id, c.nom\nORDER BY taux DESC, c.nom\nLIMIT 5;",o:1,x:'COUNT(a.acte_id) compte les bilans, COUNT(DISTINCT p.patient_id) les patients. Sur de petits effectifs, ces taux varient beaucoup.'});
+
+THEMES[1].defis.push(
+{n:1,t:'Les patients très âgés',e:'Combien de patients sont nés avant 1935 ?',h:'WHERE annee_naissance < 1935.',s:"SELECT COUNT(*)\nFROM patients\nWHERE annee_naissance < 1935;",x:'Un filtre sur un nombre entier.'},
+{n:1,t:'Les séjours programmés de 2024',e:'Combien de séjours programmés ont commencé en 2024 ?',h:'date_entree LIKE \'2024%\' ou BETWEEN.',s:"SELECT COUNT(*)\nFROM sejours\nWHERE mode_entree = 'programmé'\n  AND date_entree BETWEEN '2024-01-01' AND '2024-12-31';",x:'BETWEEN inclut les deux bornes.'},
+{n:1,t:'Les diagnostics de cancer',e:'Affiche le code et le libellé des diagnostics du chapitre Tumeurs, par code.',h:'WHERE chapitre = \'Tumeurs\'.',s:"SELECT code_cim, libelle\nFROM diagnostics\nWHERE chapitre = 'Tumeurs'\nORDER BY code_cim;",o:1,x:'Une table de référence courte, à filtrer.'},
+{n:1,t:'Les séjours les plus chers',e:'Affiche le sejour_id et le coût des cinq séjours les plus chers, du plus cher au moins cher.',h:'ORDER BY cout DESC LIMIT 5.',s:"SELECT sejour_id, cout\nFROM sejours\nORDER BY cout DESC\nLIMIT 5;",o:1,x:'Le tri puis la coupe.'},
+{n:2,t:'Établissement et mode d\'entrée',e:'Affiche etab_id, mode_entree et le nombre de séjours, trié par etab_id puis mode_entree.',h:'GROUP BY sur deux colonnes.',s:"SELECT etab_id, mode_entree, COUNT(*) AS sejours\nFROM sejours\nGROUP BY etab_id, mode_entree\nORDER BY etab_id, mode_entree;",o:1,x:'Un groupe par combinaison des deux colonnes.'},
+{n:2,t:'Le coût selon la sortie',e:'Affiche chaque mode de sortie et le coût moyen du séjour, arrondi à l\'euro.',h:'GROUP BY mode_sortie.',s:"SELECT mode_sortie, ROUND(AVG(cout)) AS cout_moyen\nFROM sejours\nGROUP BY mode_sortie;",x:'Les séjours terminés par un décès sont souvent plus lourds.'},
+{n:2,t:'Les grands consommateurs de soins',e:'Combien de patients ont eu au moins 3 séjours ?',h:'Une sous-requête qui regroupe par patient avec HAVING, puis un COUNT autour.',s:"SELECT COUNT(*)\nFROM (\n  SELECT patient_id\n  FROM sejours\n  GROUP BY patient_id\n  HAVING COUNT(*) >= 3\n);",x:'On compte les lignes du résultat d\'une autre requête.'},
+{n:3,t:'Hospitalisés loin de chez eux',e:'Combien de séjours ont eu lieu dans un établissement d\'une autre région que celle du patient ?',h:'Deux jointures, puis compare les deux colonnes region.',s:"SELECT COUNT(*)\nFROM sejours s\nJOIN patients p ON p.patient_id = s.patient_id\nJOIN etablissements e ON e.etab_id = s.etab_id\nWHERE p.region <> e.region;",x:'Deux tables ont une colonne region : le préfixe p. ou e. dit laquelle on lit.'},
+{n:3,t:'La mortalité par diagnostic',e:'Affiche le libellé de chaque diagnostic et le pourcentage de séjours terminés par un décès, arrondi à une décimale, du plus élevé au plus faible, puis par libellé.',h:'AVG(CASE WHEN mode_sortie = \'décès\' THEN 1.0 ELSE 0 END).',s:"SELECT d.libelle,\n  ROUND(100.0 * AVG(CASE WHEN s.mode_sortie = 'décès' THEN 1 ELSE 0 END), 1) AS pct_deces\nFROM sejours s\nJOIN diagnostics d ON d.code_cim = s.code_cim\nGROUP BY d.libelle\nORDER BY pct_deces DESC, d.libelle;",o:1,x:'Un taux brut ne tient pas compte de l\'âge des patients. Il faudrait le standardiser pour comparer.'},
+{n:3,t:'Les actes par établissement',e:'Affiche le nom de chaque établissement et le nombre d\'actes hospitaliers réalisés, du plus grand au plus petit, puis par nom.',h:'actes_hospitaliers, sejours, etablissements.',s:"SELECT e.nom, COUNT(*) AS actes\nFROM actes_hospitaliers a\nJOIN sejours s ON s.sejour_id = a.sejour_id\nJOIN etablissements e ON e.etab_id = s.etab_id\nGROUP BY e.nom\nORDER BY actes DESC, e.nom;",o:1,x:'L\'acte ne connaît que son séjour, et le séjour connaît son établissement.'},
+{n:4,t:'Le délai entre deux séjours',e:'Quel est le délai moyen, en jours, entre la sortie d\'un séjour et l\'entrée dans le séjour suivant du même patient ? Arrondis à une décimale.',h:'LEAD(date_entree) par patient, puis la moyenne des écarts non vides.',s:"WITH s AS (\n  SELECT date_sortie,\n    LEAD(date_entree) OVER (PARTITION BY patient_id ORDER BY date_entree) AS suivante\n  FROM sejours\n)\nSELECT ROUND(AVG(julianday(suivante) - julianday(date_sortie)), 1) AS delai_moyen\nFROM s\nWHERE suivante IS NOT NULL;",x:'Le dernier séjour de chaque patient n\'a pas de suivant : LEAD renvoie vide, que le WHERE écarte.'},
+{n:4,t:'La part de chaque établissement',e:'Affiche le nom, la région, le nombre de séjours de chaque établissement et sa part dans les séjours de sa région, en % arrondi à une décimale. Trie par région puis par nom.',h:'SUM(COUNT(*)) OVER (PARTITION BY region) donne le total de la région.',s:"SELECT e.nom, e.region, COUNT(*) AS sejours,\n  ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (PARTITION BY e.region), 1) AS part\nFROM sejours s\nJOIN etablissements e ON e.etab_id = s.etab_id\nGROUP BY e.etab_id, e.nom, e.region\nORDER BY e.region, e.nom;",o:1,x:'La fenêtre calcule un total par région sans fusionner les établissements.'},
+{n:4,t:'Le classement des coûts',e:'Affiche chaque code CIM, son coût total et son rang (1 pour le plus coûteux) avec DENSE_RANK. Trie par rang.',h:'DENSE_RANK() OVER (ORDER BY SUM(cout) DESC).',s:"SELECT code_cim, SUM(cout) AS cout_total,\n  DENSE_RANK() OVER (ORDER BY SUM(cout) DESC) AS rang\nFROM sejours\nGROUP BY code_cim\nORDER BY rang;",x:'DENSE_RANK ne saute pas de rang après une égalité, contrairement à RANK.'});
+
+THEMES[2].defis.push(
+{n:1,t:'Les grands ménages',e:'Combien de ménages comptent plus de 6 personnes ?',h:'WHERE taille > 6.',s:"SELECT COUNT(*)\nFROM menages\nWHERE taille > 6;",x:'Un filtre strict : 6 est exclu.'},
+{n:1,t:'Les jeunes enfants',e:'Combien d\'enfants de moins de 5 ans compte l\'enquête ?',h:'WHERE age < 5.',s:"SELECT COUNT(*)\nFROM individus\nWHERE age < 5;",x:'Les moins de 5 ans sont les plus exposés au paludisme.'},
+{n:1,t:'Les épisodes les plus coûteux',e:'Affiche l\'episode_id, la maladie et la dépense des épisodes qui ont coûté plus de 300 000 FCFA, du plus cher au moins cher, puis par episode_id.',h:'WHERE depense > 300000.',s:"SELECT episode_id, maladie, depense\nFROM episodes\nWHERE depense > 300000\nORDER BY depense DESC, episode_id;",o:1,x:'Quelques épisodes très chers suffisent à faire basculer un ménage dans la dépense catastrophique.'},
+{n:2,t:'La taille selon le milieu',e:'Affiche le milieu et la taille moyenne des ménages, arrondie à une décimale.',h:'GROUP BY milieu.',s:"SELECT milieu, ROUND(AVG(taille), 1) AS taille_moyenne\nFROM menages\nGROUP BY milieu;",x:'Un agrégat par groupe.'},
+{n:2,t:'La maladie au fil des mois',e:'Affiche chaque mois et le nombre d\'épisodes de maladie, par mois croissant.',h:'GROUP BY mois.',s:"SELECT mois, COUNT(*) AS episodes\nFROM episodes\nGROUP BY mois\nORDER BY mois;",o:1,x:'Dans cette base fictive, les épisodes sont répartis au hasard sur l\'année.'},
+{n:2,t:'Le budget par quintile',e:'Affiche chaque quintile et la dépense annuelle moyenne des ménages, arrondie au franc, par quintile croissant.',h:'AVG(depense_annuelle).',s:"SELECT quintile, ROUND(AVG(depense_annuelle)) AS depense_moyenne\nFROM menages\nGROUP BY quintile\nORDER BY quintile;",o:1,x:'Le quintile se construit justement à partir du niveau de vie.'},
+{n:2,t:'L\'assurance par âge',e:'Affiche quatre tranches d\'âge (0-4, 5-14, 15-59, 60 et plus) avec le pourcentage d\'assurés, arrondi à une décimale, de la plus jeune à la plus âgée.',h:'Crée la tranche avec CASE dans le SELECT, regroupe dessus, et trie par MIN(age).',s:"SELECT CASE WHEN age < 5 THEN '0-4'\n            WHEN age < 15 THEN '5-14'\n            WHEN age < 60 THEN '15-59'\n            ELSE '60 et plus' END AS tranche,\n  ROUND(100.0 * AVG(assure), 1) AS pct_assures\nFROM individus\nGROUP BY tranche\nORDER BY MIN(age);",o:1,x:'CASE crée une nouvelle variable à la volée. ORDER BY MIN(age) remet les tranches dans l\'ordre des âges.'},
+{n:3,t:'L\'assurance change-t-elle le recours ?',e:'Affiche, pour les assurés (1) et les non-assurés (0), le pourcentage d\'épisodes avec recours aux soins, arrondi à une décimale.',h:'episodes joint à individus, groupé par assure.',s:"SELECT i.assure, ROUND(100.0 * AVG(e.a_consulte), 1) AS pct_recours\nFROM episodes e\nJOIN individus i ON i.individu_id = e.individu_id\nGROUP BY i.assure;",x:'Les assurés sont aussi plus riches en moyenne : l\'écart brut mélange l\'effet de l\'assurance et celui du revenu.'},
+{n:3,t:'Pourquoi les plus pauvres renoncent',e:'Pour les ménages du premier quintile, affiche chaque raison de non-recours et son nombre d\'épisodes, de la plus fréquente à la moins fréquente.',h:'Trois tables, et deux filtres : quintile = 1 et raison non vide.',s:"SELECT e.raison_non_recours, COUNT(*) AS episodes\nFROM episodes e\nJOIN individus i ON i.individu_id = e.individu_id\nJOIN menages m ON m.menage_id = i.menage_id\nWHERE m.quintile = 1 AND e.raison_non_recours IS NOT NULL\nGROUP BY e.raison_non_recours\nORDER BY episodes DESC;",o:1,x:'Le manque d\'argent domine chez les plus pauvres.'},
+{n:3,t:'Le paludisme par région',e:'Affiche le nom de chaque région et son nombre d\'épisodes de paludisme, du plus grand au plus petit, puis par nom.',h:'episodes, individus, menages, regions.',s:"SELECT r.nom, COUNT(*) AS episodes\nFROM episodes e\nJOIN individus i ON i.individu_id = e.individu_id\nJOIN menages m ON m.menage_id = i.menage_id\nJOIN regions r ON r.region_id = m.region_id\nWHERE e.maladie = 'paludisme'\nGROUP BY r.nom\nORDER BY episodes DESC, r.nom;",o:1,x:'Trois jointures en chaîne pour remonter de l\'épisode à la région.'},
+{n:4,t:'Les ménages épargnés',e:'Quel pourcentage des ménages n\'a déclaré aucun épisode de maladie ? Arrondis à une décimale.',h:'NOT EXISTS sur une sous-requête qui relie episodes et individus.',s:"SELECT ROUND(100.0 * AVG(CASE WHEN NOT EXISTS (\n    SELECT 1 FROM episodes e\n    JOIN individus i ON i.individu_id = e.individu_id\n    WHERE i.menage_id = m.menage_id\n  ) THEN 1 ELSE 0 END), 1) AS pct_sans_episode\nFROM menages m;",x:'Une sous-requête corrélée : elle est évaluée pour chaque ménage.'},
+{n:4,t:'Où va l\'argent de la santé ?',e:'Pour chaque lieu de soins, affiche la dépense totale et sa part dans la dépense totale de tous les lieux, en % arrondi à une décimale, de la plus grande à la plus petite.',h:'SUM(SUM(depense)) OVER () donne le total général.',s:"SELECT lieu, SUM(depense) AS total,\n  ROUND(100.0 * SUM(depense) / SUM(SUM(depense)) OVER (), 1) AS part\nFROM episodes\nWHERE lieu IS NOT NULL\nGROUP BY lieu\nORDER BY total DESC;",o:1,x:'OVER () sans partition porte sur tout le résultat.'},
+{n:4,t:'Le ménage le plus touché par région',e:'Pour chaque région, affiche son nom, le menage_id qui a eu le plus d\'épisodes et ce nombre. En cas d\'égalité, garde le plus petit menage_id. Trie par nom de région.',h:'Compte par ménage, puis ROW_NUMBER par région.',s:"WITH t AS (\n  SELECT r.nom, m.menage_id, COUNT(*) AS episodes,\n    ROW_NUMBER() OVER (PARTITION BY r.region_id ORDER BY COUNT(*) DESC, m.menage_id) AS rang\n  FROM episodes e\n  JOIN individus i ON i.individu_id = e.individu_id\n  JOIN menages m ON m.menage_id = i.menage_id\n  JOIN regions r ON r.region_id = m.region_id\n  GROUP BY r.region_id, r.nom, m.menage_id\n)\nSELECT nom, menage_id, episodes\nFROM t\nWHERE rang = 1\nORDER BY nom;",o:1,x:'Même schéma que tous les « meilleur de chaque groupe » : compter, classer, garder le rang 1.'});
+
+THEMES[3].defis.push(
+{n:1,t:'Les grands districts',e:'Affiche le nom des districts de plus de 300 000 habitants, par ordre alphabétique.',h:'WHERE population > 300000.',s:"SELECT nom\nFROM districts\nWHERE population > 300000\nORDER BY nom;",o:1,x:'Un filtre puis un tri alphabétique.'},
+{n:1,t:'Les semaines chargées de 2025',e:'Combien de couples district-semaine de 2025 dépassent 100 cas confirmés ?',h:'Deux conditions : l\'année et le nombre de cas.',s:"SELECT COUNT(*)\nFROM notifications\nWHERE annee = 2025 AND cas_confirmes > 100;",x:'Ces semaines tombent presque toutes en saison des pluies.'},
+{n:1,t:'Les campagnes de 2025',e:'Affiche le district_id, la date de début et le nombre de moustiquaires des campagnes de 2025, par date.',h:'date_debut LIKE \'2025%\'.',s:"SELECT district_id, date_debut, moustiquaires\nFROM campagnes\nWHERE date_debut LIKE '2025%'\nORDER BY date_debut;",o:1,x:'LIKE sur une date texte permet de filtrer une année.'},
+{n:1,t:'Les longues ruptures',e:'Combien de mois-district comptent plus de 7 jours de rupture de TDR ?',h:'WHERE ruptures_jours > 7.',s:"SELECT COUNT(*)\nFROM stocks_tdr\nWHERE ruptures_jours > 7;",x:'Une rupture d\'une semaine empêche de confirmer des cas.'},
+{n:2,t:'Les décès par année',e:'Affiche chaque année et le total des décès notifiés, par année croissante.',h:'SUM(deces).',s:"SELECT annee, SUM(deces) AS deces\nFROM notifications\nGROUP BY annee\nORDER BY annee;",o:1,x:'Un total par année.'},
+{n:2,t:'L\'effort de test',e:'Pour 2024, affiche chaque district_id et le nombre moyen de tests réalisés par semaine, arrondi à l\'unité, par district_id.',h:'AVG(tests_realises) avec WHERE annee = 2024.',s:"SELECT district_id, ROUND(AVG(tests_realises)) AS tests_semaine\nFROM notifications\nWHERE annee = 2024\nGROUP BY district_id\nORDER BY district_id;",o:1,x:'Une moyenne hebdomadaire par district.'},
+{n:2,t:'La semaine la plus lourde',e:'En 2025, quelle semaine a compté le plus de cas, tous districts réunis ? Affiche la semaine et le total.',h:'Regroupe par semaine, trie par total décroissant, garde la première ligne.',s:"SELECT semaine, SUM(cas_confirmes) AS cas\nFROM notifications\nWHERE annee = 2025\nGROUP BY semaine\nORDER BY cas DESC\nLIMIT 1;",o:1,x:'ORDER BY sur un agrégat, puis LIMIT 1 pour le maximum.'},
+{n:3,t:'La létalité par zone',e:'Affiche chaque zone et le nombre de décès pour 1 000 cas confirmés, arrondi à deux décimales, du plus élevé au plus faible.',h:'1000.0 * SUM(deces) / SUM(cas_confirmes), avec une jointure vers districts.',s:"SELECT d.zone,\n  ROUND(1000.0 * SUM(n.deces) / SUM(n.cas_confirmes), 2) AS letalite\nFROM notifications n\nJOIN districts d ON d.district_id = n.district_id\nGROUP BY d.zone\nORDER BY letalite DESC;",o:1,x:'La létalité rapporte les décès aux cas, l\'incidence rapporte les cas à la population.'},
+{n:3,t:'La couverture en moustiquaires',e:'Pour les districts qui ont eu une campagne, affiche le nom et le nombre de moustiquaires par habitant, arrondi à deux décimales, du plus haut au plus bas, puis par nom.',h:'campagnes joint à districts. Multiplie par 1.0 pour éviter la division entière.',s:"SELECT d.nom, ROUND(1.0 * c.moustiquaires / d.population, 2) AS par_habitant\nFROM campagnes c\nJOIN districts d ON d.district_id = c.district_id\nORDER BY par_habitant DESC, d.nom;",o:1,x:'En SQLite, entier divisé par entier donne un entier. Le 1.0 force une division décimale.'},
+{n:3,t:'Les trimestres par zone',e:'Pour 2025, affiche chaque zone, le trimestre (1 à 4, semaines 1-13, 14-26, 27-39, 40-52) et le total des cas, trié par zone puis trimestre.',h:'Trimestre = (semaine - 1) / 13 + 1 en division entière.',s:"SELECT d.zone, (n.semaine - 1) / 13 + 1 AS trimestre, SUM(n.cas_confirmes) AS cas\nFROM notifications n\nJOIN districts d ON d.district_id = n.district_id\nWHERE n.annee = 2025\nGROUP BY d.zone, trimestre\nORDER BY d.zone, trimestre;",o:1,x:'Ici la division entière est utile : elle range chaque semaine dans son trimestre.'},
+{n:4,t:'Avec ou sans campagne',e:'Comparer l\'évolution des cas entre 2023 et 2025 pour les districts avec campagne (1) et sans campagne (0) : affiche le groupe et la variation en %, arrondie à une décimale.',h:'Crée l\'indicatrice avec EXISTS, puis additionne les cas de 2023 et de 2025 avec des CASE.',s:"WITH g AS (\n  SELECT d.district_id,\n    CASE WHEN EXISTS (SELECT 1 FROM campagnes c WHERE c.district_id = d.district_id) THEN 1 ELSE 0 END AS campagne\n  FROM districts d\n)\nSELECT g.campagne,\n  ROUND(100.0 * (SUM(CASE WHEN n.annee = 2025 THEN n.cas_confirmes ELSE 0 END)\n               - SUM(CASE WHEN n.annee = 2023 THEN n.cas_confirmes ELSE 0 END))\n        / SUM(CASE WHEN n.annee = 2023 THEN n.cas_confirmes ELSE 0 END), 1) AS variation\nFROM notifications n\nJOIN g ON g.district_id = n.district_id\nGROUP BY g.campagne\nORDER BY g.campagne;",o:1,x:'C\'est l\'idée d\'une différence de différences, en version descriptive. Les districts ciblés ne sont pas choisis au hasard.'},
+{n:4,t:'Les semaines d\'alerte',e:'En 2025, combien de couples district-semaine dépassent le double de la moyenne hebdomadaire de leur district sur l\'année ?',h:'AVG(cas_confirmes) OVER (PARTITION BY district_id) donne la moyenne du district à côté de chaque semaine.',s:"WITH t AS (\n  SELECT cas_confirmes,\n    AVG(cas_confirmes) OVER (PARTITION BY district_id) AS moyenne\n  FROM notifications\n  WHERE annee = 2025\n)\nSELECT COUNT(*)\nFROM t\nWHERE cas_confirmes > 2 * moyenne;",x:'Un seuil d\'alerte simple. Les systèmes réels comparent plutôt chaque semaine à la même semaine des années précédentes.'},
+{n:4,t:'Le poids de chaque district dans sa zone',e:'Pour 2025, affiche le nom, la zone, les cas et la part du district dans les cas de sa zone, en % arrondi à une décimale. Trie par zone puis par part décroissante.',h:'SUM(SUM(cas_confirmes)) OVER (PARTITION BY zone).',s:"SELECT d.nom, d.zone, SUM(n.cas_confirmes) AS cas,\n  ROUND(100.0 * SUM(n.cas_confirmes) / SUM(SUM(n.cas_confirmes)) OVER (PARTITION BY d.zone), 1) AS part\nFROM notifications n\nJOIN districts d ON d.district_id = n.district_id\nWHERE n.annee = 2025\nGROUP BY d.district_id, d.nom, d.zone\nORDER BY d.zone, part DESC;",o:1,x:'Une fenêtre sur un agrégat : le total de la zone apparaît sur chaque ligne de district.'});
+
+THEMES.forEach(t=>t.defis.sort((a,b)=>a.n-b.n));
+
+// Cinquième base : la finance d'une mutuelle santé
+THEMES.push({id:'mutuelle',nom:'Mutuelle santé (finance)',build:'buildMutuelle',accroche:'La finance d\'une complémentaire santé fictive : formules, adhérents, cotisations, impayés et remboursements, de 2023 à 2025.',
+desc:{agences:['Les agences de la mutuelle',{agence_id:'Identifiant',ville:'Ville de l\'agence',region:'Région'}],
+formules:['Les formules de contrat',{formule_id:'Identifiant',nom:'Essentiel, Confort ou Premium',cotisation_mensuelle:'Cotisation mensuelle en euros',plafond_annuel:'Plafond annuel de remboursement en euros',taux_remboursement:'Part des frais remboursée, entre 0 et 1'}],
+adherents:['Les adhérents',{adherent_id:'Identifiant',sexe:'F ou H',annee_naissance:'Année de naissance',agence_id:'Agence (réf. agences)',formule_id:'Formule souscrite (réf. formules)',date_adhesion:'Date d\'adhésion',date_resiliation:'Date de résiliation, vide si toujours adhérent'}],
+cotisations:['Les cotisations mensuelles appelées',{cotisation_id:'Identifiant',adherent_id:'Adhérent (réf. adherents)',mois:'Mois appelé, au format AAAA-MM',montant:'Montant appelé en euros',statut:'payée, en retard ou impayée',date_paiement:'Date du paiement, vide si impayée'}],
+remboursements:['Les remboursements de soins',{remboursement_id:'Identifiant',adherent_id:'Adhérent (réf. adherents)',date_soin:'Date du soin',type_soin:'consultation, pharmacie, dentaire, optique ou hospitalisation',frais_reels:'Frais engagés en euros',montant_rembourse:'Montant remboursé par la mutuelle'}]},
+defis:[
+{n:1,t:'Les formules proposées',e:'Affiche le nom et la cotisation mensuelle de chaque formule, de la moins chère à la plus chère.',h:'ORDER BY cotisation_mensuelle.',s:"SELECT nom, cotisation_mensuelle\nFROM formules\nORDER BY cotisation_mensuelle;",o:1,x:'Une table de référence, triée.'},
+{n:1,t:'Les départs',e:'Combien d\'adhérents ont résilié leur contrat ?',h:'Une date de résiliation renseignée signale un départ.',s:"SELECT COUNT(*)\nFROM adherents\nWHERE date_resiliation IS NOT NULL;",x:'IS NOT NULL repère les valeurs renseignées.'},
+{n:1,t:'Les gros remboursements',e:'Combien de remboursements dépassent 1 000 euros ?',h:'WHERE montant_rembourse > 1000.',s:"SELECT COUNT(*)\nFROM remboursements\nWHERE montant_rembourse > 1000;",x:'Quelques gros sinistres pèsent lourd dans les comptes d\'un assureur.'},
+{n:1,t:'Les impayés de 2025',e:'Combien de cotisations de 2025 sont restées impayées ?',h:'mois LIKE \'2025%\' et statut = \'impayée\'.',s:"SELECT COUNT(*)\nFROM cotisations\nWHERE statut = 'impayée' AND mois LIKE '2025%';",x:'Le mois est stocké en texte AAAA-MM : LIKE \'2025%\' garde l\'année 2025.'},
+{n:1,t:'Les adhérents Premium',e:'Combien d\'adhérents ont souscrit la formule Premium (formule_id = 3) ?',h:'WHERE formule_id = 3.',s:"SELECT COUNT(*)\nFROM adherents\nWHERE formule_id = 3;",x:'Un filtre sur une clé étrangère.'},
+{n:2,t:'Les encaissements par année',e:'Affiche chaque année et le montant total des cotisations encaissées (payées ou en retard, mais pas impayées), par année croissante.',h:'substr(mois, 1, 4) extrait l\'année.',s:"SELECT substr(mois, 1, 4) AS annee, SUM(montant) AS encaisse\nFROM cotisations\nWHERE statut <> 'impayée'\nGROUP BY annee\nORDER BY annee;",o:1,x:'Une cotisation en retard finit par être payée : elle compte dans l\'encaissé.'},
+{n:2,t:'Les remboursements par type de soin',e:'Affiche chaque type de soin, le nombre de remboursements et le montant total remboursé arrondi à l\'euro, du montant le plus élevé au plus faible.',h:'Deux agrégats : COUNT et SUM.',s:"SELECT type_soin, COUNT(*) AS nombre, ROUND(SUM(montant_rembourse)) AS total\nFROM remboursements\nGROUP BY type_soin\nORDER BY total DESC;",o:1,x:'La pharmacie est fréquente mais peu chère, l\'hospitalisation rare mais coûteuse.'},
+{n:2,t:'Les statuts de paiement',e:'Affiche chaque statut de cotisation et son nombre, du plus fréquent au moins fréquent.',h:'GROUP BY statut.',s:"SELECT statut, COUNT(*) AS nombre\nFROM cotisations\nGROUP BY statut\nORDER BY nombre DESC;",o:1,x:'La répartition des statuts est le premier tableau de bord du recouvrement.'},
+{n:2,t:'Le taux de prise en charge',e:'Pour chaque type de soin, affiche la part des frais réels remboursée, en % arrondi à une décimale, de la plus forte à la plus faible.',h:'Rapport des sommes : SUM(montant_rembourse) / SUM(frais_reels).',s:"SELECT type_soin,\n  ROUND(100.0 * SUM(montant_rembourse) / SUM(frais_reels), 1) AS prise_en_charge\nFROM remboursements\nGROUP BY type_soin\nORDER BY prise_en_charge DESC;",o:1,x:'Le reste, c\'est le reste à charge de l\'adhérent.'},
+{n:2,t:'Les adhérents qui coûtent le plus',e:'Affiche les 10 adhérents les plus remboursés au total (adherent_id, total arrondi à l\'euro), du plus élevé au plus faible, puis par adherent_id.',h:'SUM par adherent_id, ORDER BY, LIMIT 10.',s:"SELECT adherent_id, ROUND(SUM(montant_rembourse)) AS total\nFROM remboursements\nGROUP BY adherent_id\nORDER BY total DESC, adherent_id\nLIMIT 10;",o:1,x:'Une petite part des assurés concentre souvent une grande part des dépenses.'},
+{n:3,t:'L\'encaissé par formule',e:'Affiche le nom de chaque formule et le total des cotisations encaissées (hors impayées), du plus élevé au plus faible.',h:'cotisations, adherents, formules.',s:"SELECT f.nom, SUM(c.montant) AS encaisse\nFROM cotisations c\nJOIN adherents a ON a.adherent_id = c.adherent_id\nJOIN formules f ON f.formule_id = a.formule_id\nWHERE c.statut <> 'impayée'\nGROUP BY f.nom\nORDER BY encaisse DESC;",o:1,x:'La cotisation ne connaît que son adhérent, et l\'adhérent connaît sa formule.'},
+{n:3,t:'Les remboursements par agence',e:'Affiche la ville de chaque agence et le total remboursé à ses adhérents, arrondi à l\'euro, du plus élevé au plus faible.',h:'remboursements, adherents, agences.',s:"SELECT g.ville, ROUND(SUM(r.montant_rembourse)) AS total\nFROM remboursements r\nJOIN adherents a ON a.adherent_id = r.adherent_id\nJOIN agences g ON g.agence_id = a.agence_id\nGROUP BY g.ville\nORDER BY total DESC;",o:1,x:'Deux jointures en chaîne.'},
+{n:3,t:'Les adhérents jamais remboursés',e:'Combien d\'adhérents n\'ont reçu aucun remboursement ?',h:'LEFT JOIN remboursements, puis IS NULL.',s:"SELECT COUNT(*)\nFROM adherents a\nLEFT JOIN remboursements r ON r.adherent_id = a.adherent_id\nWHERE r.remboursement_id IS NULL;",x:'Ils cotisent sans rien coûter : c\'est la mutualisation du risque.'},
+{n:3,t:'Les impayés par formule',e:'Pour chaque formule, affiche son nom et le pourcentage de cotisations impayées, arrondi à une décimale, du plus élevé au plus faible, puis par nom.',h:'AVG(CASE WHEN statut = \'impayée\' THEN 1 ELSE 0 END).',s:"SELECT f.nom,\n  ROUND(100.0 * AVG(CASE WHEN c.statut = 'impayée' THEN 1 ELSE 0 END), 1) AS pct_impayes\nFROM cotisations c\nJOIN adherents a ON a.adherent_id = c.adherent_id\nJOIN formules f ON f.formule_id = a.formule_id\nGROUP BY f.nom\nORDER BY pct_impayes DESC, f.nom;",o:1,x:'La moyenne d\'une indicatrice donne un taux.'},
+{n:3,t:'L\'âge par formule',e:'Pour chaque formule, affiche son nom et l\'âge moyen de ses adhérents en 2025, arrondi à une décimale, du plus âgé au plus jeune.',h:'Âge = 2025 - annee_naissance.',s:"SELECT f.nom, ROUND(AVG(2025 - a.annee_naissance), 1) AS age_moyen\nFROM adherents a\nJOIN formules f ON f.formule_id = a.formule_id\nGROUP BY f.nom\nORDER BY age_moyen DESC;",o:1,x:'Les plus âgés choisissent des formules plus couvrantes : c\'est l\'antisélection.'},
+{n:4,t:'Le ratio sinistres sur primes',e:'Pour 2025, affiche le nom de chaque formule et son ratio sinistres sur primes : total remboursé divisé par total encaissé, en % arrondi à une décimale. Trie par nom.',h:'Deux agrégats venant de deux tables : calcule chacun dans une sous-requête par formule, puis rapproche-les.',s:"WITH primes AS (\n  SELECT a.formule_id, SUM(c.montant) AS encaisse\n  FROM cotisations c\n  JOIN adherents a ON a.adherent_id = c.adherent_id\n  WHERE c.statut <> 'impayée' AND c.mois LIKE '2025%'\n  GROUP BY a.formule_id\n), sinistres AS (\n  SELECT a.formule_id, SUM(r.montant_rembourse) AS rembourse\n  FROM remboursements r\n  JOIN adherents a ON a.adherent_id = r.adherent_id\n  WHERE r.date_soin LIKE '2025%'\n  GROUP BY a.formule_id\n)\nSELECT f.nom, ROUND(100.0 * s.rembourse / p.encaisse, 1) AS ratio\nFROM formules f\nJOIN primes p ON p.formule_id = f.formule_id\nJOIN sinistres s ON s.formule_id = f.formule_id\nORDER BY f.nom;",o:1,x:'Joindre directement cotisations et remboursements multiplierait les lignes. Au-dessus de 100 %, la formule perd de l\'argent.'},
+{n:4,t:'Le cumul des encaissements',e:'Pour 2025, affiche chaque mois (AAAA-MM), le montant encaissé du mois (hors impayés) et le cumul depuis janvier.',h:'SUM(SUM(montant)) OVER (ORDER BY mois).',s:"SELECT mois, SUM(montant) AS encaisse,\n  SUM(SUM(montant)) OVER (ORDER BY mois) AS cumul\nFROM cotisations\nWHERE statut <> 'impayée' AND mois LIKE '2025%'\nGROUP BY mois\nORDER BY mois;",o:1,x:'La fenêtre additionne les totaux mensuels au fil de l\'année.'},
+{n:4,t:'Les remboursements d\'un mois sur l\'autre',e:'Pour 2025, affiche chaque mois (01 à 12), le total remboursé arrondi à l\'euro et la variation en % par rapport au mois précédent, arrondie à une décimale (vide pour janvier).',h:'LAG(total) OVER (ORDER BY mois).',s:"WITH m AS (\n  SELECT strftime('%m', date_soin) AS mois, ROUND(SUM(montant_rembourse)) AS total\n  FROM remboursements\n  WHERE date_soin LIKE '2025%'\n  GROUP BY mois\n)\nSELECT mois, total,\n  ROUND(100.0 * (total - LAG(total) OVER (ORDER BY mois)) / LAG(total) OVER (ORDER BY mois), 1) AS variation\nFROM m\nORDER BY mois;",o:1,x:'LAG lit le mois précédent. Pour janvier il n\'y en a pas, d\'où une valeur vide.'},
+{n:4,t:'L\'adhérent le plus remboursé de chaque agence',e:'Pour chaque agence, affiche la ville, l\'adherent_id le plus remboursé et son total arrondi à l\'euro. En cas d\'égalité, garde le plus petit adherent_id. Trie par ville.',h:'Total par adhérent, puis ROW_NUMBER par agence.',s:"WITH t AS (\n  SELECT g.ville, a.adherent_id, ROUND(SUM(r.montant_rembourse)) AS total,\n    ROW_NUMBER() OVER (PARTITION BY g.agence_id ORDER BY SUM(r.montant_rembourse) DESC, a.adherent_id) AS rang\n  FROM remboursements r\n  JOIN adherents a ON a.adherent_id = r.adherent_id\n  JOIN agences g ON g.agence_id = a.agence_id\n  GROUP BY g.agence_id, g.ville, a.adherent_id\n)\nSELECT ville, adherent_id, total\nFROM t\nWHERE rang = 1\nORDER BY ville;",o:1,x:'Le schéma habituel : agréger, classer dans chaque groupe, garder le rang 1.'},
+{n:4,t:'La fidélité par cohorte',e:'Pour chaque année d\'adhésion, affiche le nombre d\'adhérents et le pourcentage qui a résilié, arrondi à une décimale, par année croissante.',h:'substr(date_adhesion, 1, 4) définit la cohorte.',s:"SELECT substr(date_adhesion, 1, 4) AS cohorte, COUNT(*) AS adherents,\n  ROUND(100.0 * AVG(CASE WHEN date_resiliation IS NOT NULL THEN 1 ELSE 0 END), 1) AS pct_resilies\nFROM adherents\nGROUP BY cohorte\nORDER BY cohorte;",o:1,x:'Les cohortes anciennes ont eu plus de temps pour partir : on compare des durées d\'exposition différentes.'}]});
+THEMES.forEach(t=>t.defis.sort((a,b)=>a.n-b.n));
+
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const NIV=['','Repérer','Résumer','Croiser','Analyser'];
+const NIVD=['','filtrer et trier','compter et regrouper','relier les tables','sous-requêtes et fenêtres'];
+const KEY='atelier-sql-sante-v2';
+let done={};try{done=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(done))}catch(e){}};
+let SQL=null,db=null,theme=THEMES[0],cur=-1,drafts={};
+const builders={buildVille,buildHopital,buildTogo,buildPalu,buildMutuelle};
+const id=(t,i)=>t.id+':'+i;
+const total=THEMES.reduce((a,t)=>a+t.defis.length,0);
+
+function progress(){
+  const ok=Object.keys(done).length;$('nOk').textContent=ok;$('nTot').textContent=total;$('barI').style.width=(100*ok/total)+'%';
+  $('themes').innerHTML=THEMES.map(t=>{const n=t.defis.filter((d,i)=>done[id(t,i)]).length;
+    return `<button aria-pressed="${t===theme}" data-t="${t.id}"><b>${esc(t.nom)}</b><small><em>${n} / ${t.defis.length}</em> défis</small></button>`}).join('');
+}
+function list(){
+  let h=`<button class="d sand" data-i="-1" aria-current="${cur===-1}"><i>›</i>Bac à sable</button>`;
+  for(let n=1;n<=4;n++){const ds=theme.defis.map((d,i)=>[d,i]).filter(x=>x[0].n===n);
+    const k=ds.filter(x=>done[id(theme,x[1])]).length;
+    h+=`<div class="lvl">Niveau ${n} · ${NIV[n]} <small>${k} / ${ds.length}</small></div>`;
+    h+=ds.map(([d,i])=>`<button class="d${done[id(theme,i)]?' ok':''}" data-i="${i}" aria-current="${cur===i}"><i>${done[id(theme,i)]?'✓':''}</i>${i+1}. ${esc(d.t)}</button>`).join('')}
+  $('list').innerHTML=h;
+}
+function schema(){
+  const f=$('q').value.trim().toLowerCase();
+  $('tabs').innerHTML=Object.entries(theme.desc).map(([t,[d,cols]])=>{
+    const info=db.exec(`PRAGMA table_info(${t})`)[0].values,fk=db.exec(`PRAGMA foreign_key_list(${t})`);
+    const fks=fk.length?Object.fromEntries(fk[0].values.map(v=>[v[3],v[2]])):{};
+    const n=db.exec(`SELECT COUNT(*) FROM ${t}`)[0].values[0][0];
+    const rows=info.filter(c=>!f||t.includes(f)||c[1].toLowerCase().includes(f)||(cols[c[1]]||'').toLowerCase().includes(f));
+    if(!rows.length)return'';
+    return `<div class="tb"><button data-ins="${t}">${t}<small>${n.toLocaleString('fr-FR')} lignes</small></button><p>${esc(d)}</p><div class="cols">${rows.map(c=>
+      `<button data-ins="${c[1]}" title="${esc(cols[c[1]]||'')}"><code>${c[1]}</code><em>${(c[2]||'').toLowerCase()}${c[5]?' · clé':''}${fks[c[1]]?' · réf. '+fks[c[1]]:''}</em><span>${esc(cols[c[1]]||'')}</span></button>`).join('')}</div></div>`}).join('');
+}
+function show(i){
+  drafts[id(theme,cur)]=$('sql').value;cur=i;
+  const d=theme.defis[i];
+  $('sol').className='';$('msg').className='';$('msg').textContent='';
+  if(i<0){$('eTitre').textContent='Bac à sable · '+theme.nom;$('eTag').textContent='Exploration libre';$('eTxt').textContent=theme.accroche+' Écris n\'importe quelle requête pour explorer.';
+    $('bChk').hidden=$('bHint').hidden=$('bSol').hidden=true;
+    const t0=Object.keys(theme.desc)[0];$('sql').value=drafts[id(theme,-1)]||`SELECT *\nFROM ${t0}\nLIMIT 10;`}
+  else{$('eTitre').textContent=(i+1)+'. '+d.t;$('eTag').textContent='Niveau '+d.n+' · '+NIV[d.n]+', '+NIVD[d.n]+(done[id(theme,i)]?' · réussi':'');$('eTxt').textContent=d.e+(d.o?' L\'ordre des lignes compte.':'');
+    $('bChk').hidden=$('bHint').hidden=$('bSol').hidden=false;$('sql').value=drafts[id(theme,i)]||''}
+  $('resBody').innerHTML='<p class="empty">Lance ta requête pour voir le résultat ici.</p>';$('resN').textContent='';
+  list();
+}
+function run(q){const r=db.exec(q);return r.length?r[r.length-1]:{columns:[],values:[]}}
+function render(r){
+  $('resN').textContent=r.values.length+' ligne'+(r.values.length>1?'s':'')+(r.values.length>500?', 500 affichées':'');
+  if(!r.columns.length){$('resBody').innerHTML='<p class="empty">La requête s\'est exécutée sans renvoyer de tableau.</p>';return}
+  $('resBody').innerHTML=`<div class="tw"><table><thead><tr>${r.columns.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${r.values.slice(0,500).map(v=>`<tr>${v.map(x=>x===null?'<td class="null">vide</td>':typeof x==='number'?`<td class="n">${esc(x.toLocaleString('fr-FR',{maximumFractionDigits:4}))}</td>`:`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+function say(t,c){$('msg').textContent=t;$('msg').className='on '+c;$('msg').style.whiteSpace='pre-wrap'}
+function proche(mot,noms){
+  const d=(a,b)=>{a=a.toLowerCase();b=b.toLowerCase();const m=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=m[0];m[0]=i;for(let j=1;j<=b.length;j++){const t=m[j];m[j]=Math.min(m[j]+1,m[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return m[b.length]};
+  let best=null,bd=99;for(const n of noms){const x=d(mot,n);if(x<bd){bd=x;best=n}}
+  return bd<=Math.max(2,Math.floor(mot.length/3))?best:null;
+}
+function piste(msg){
+  const tables=Object.keys(theme.desc),cols=[...new Set(tables.flatMap(t=>db.exec(`PRAGMA table_info(${t})`)[0].values.map(v=>v[1])))];
+  const v=p=>p?` Voulais-tu dire « ${p} » ?`:'';let m;
+  if(m=msg.match(/no such column: ([\w.]+)/)){const n=m[1].split('.').pop(),p=proche(n,cols);
+    return `La colonne « ${n} » n'existe pas dans les tables de ta requête.${v(p)}`+(p?'':` Si c'est un texte, écris-le entre apostrophes simples, par exemple '${n}'.`)+(m[1].includes('.')?' Vérifie aussi que l\'alias avant le point correspond à une table de ton FROM ou de ton JOIN.':'')}
+  if(m=msg.match(/no such table: ([\w.]+)/)){const p=proche(m[1],tables);return `La table « ${m[1]} » n'existe pas.${v(p)} Les tables de cette base sont ${tables.join(', ')}.`}
+  if(m=msg.match(/ambiguous column name: ([\w.]+)/))return `La colonne « ${m[1]} » existe dans plusieurs tables de ta jointure. Précise laquelle avec l'alias, par exemple p.${m[1]}.`;
+  if(/misuse of aggregate|aggregate functions are not allowed/.test(msg))return 'Un agrégat (COUNT, SUM, AVG…) ne peut pas aller dans WHERE. Mets cette condition dans HAVING, après GROUP BY.';
+  if(m=msg.match(/no such function: (\w+)/))return `La fonction « ${m[1]} » n'existe pas en SQLite. Pour extraire l'année d'une date, utilise strftime('%Y', date). Pour une durée en jours, julianday(fin) - julianday(debut).`;
+  if(/incomplete input/.test(msg))return 'La requête est incomplète. Une parenthèse ou une apostrophe n\'est sans doute pas fermée.';
+  if(/unrecognized token/.test(msg))return 'Un caractère n\'est pas compris. Les textes s\'écrivent entre apostrophes simples, par exemple \'MSP\'. Une apostrophe dans un texte se double : \'l\'\'agence\'.';
+  if(m=msg.match(/near "([^"]+)": syntax error/)){const w=m[1].toUpperCase();
+    if(w==='FROM')return 'Erreur près de FROM. Il y a sans doute une virgule en trop juste avant FROM, après la dernière colonne du SELECT.';
+    if(['WHERE','GROUP','ORDER','HAVING','LIMIT'].includes(w))return `Erreur près de ${w}. Vérifie l'ordre des clauses : SELECT, FROM, JOIN, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT.`;
+    return `Erreur de syntaxe près de « ${m[1]} ». Vérifie les virgules entre les colonnes, l'orthographe des mots-clés et les parenthèses.`}
+  if(/must appear in the GROUP BY|not an aggregate/.test(msg))return 'Toute colonne du SELECT qui n\'est pas dans un agrégat doit figurer dans le GROUP BY.';
+  return 'Relis la requête clause par clause. Tu peux lancer une version plus courte (sans le GROUP BY, par exemple) pour voir où ça coince.';
+}
+function lancer(){
+  const q=$('sql').value.trim();if(!q){say('Écris d\'abord une requête.','info');return null}
+  try{const r=run(q);render(r);return r}catch(e){say('Erreur SQL : '+e.message+'\n\nPiste : '+piste(e.message),'bad');$('resBody').innerHTML='';$('resN').textContent='';return null}
+}
+const norm=v=>v===null?'∅':typeof v==='number'?String(Math.round(v*100)/100):String(v);
+function verifier(){
+  const d=theme.defis[cur];const r=lancer();if(!r)return;
+  const s=run(d.s);
+  if(r.columns.length!==s.columns.length){say(`Pas encore. Ton résultat a ${r.columns.length} colonne(s), il en faut ${s.columns.length}.`,'bad');return}
+  if(r.values.length!==s.values.length){say(`Pas encore. Ton résultat a ${r.values.length} ligne(s), il en faut ${s.values.length}.`,'bad');return}
+  const a=r.values.map(x=>x.map(norm).join('|')),b=s.values.map(x=>x.map(norm).join('|'));
+  const same=(x,y)=>x.every((v,i)=>v===y[i]);
+  if(same(a,b)||(!d.o&&same([...a].sort(),[...b].sort()))){done[id(theme,cur)]=1;save();say('Bravo, c\'est juste. '+d.x,'good');progress();list();$('eTag').textContent='Niveau '+d.n+' · '+NIV[d.n]+', '+NIVD[d.n]+' · réussi';return}
+  if(d.o&&same([...a].sort(),[...b].sort())){say('Les bonnes lignes sont là, mais pas dans le bon ordre. Regarde ton ORDER BY.','bad');return}
+  say('Le nombre de lignes et de colonnes est bon, mais certaines valeurs diffèrent. Vérifie tes filtres, tes arrondis et tes jointures.','bad');
+}
+function charger(t){
+  drafts[id(theme,cur)]=$('sql').value;theme=t;cur=-1;$('status').textContent='Construction de la base « '+t.nom+' »…';
+  setTimeout(()=>{try{if(db)db.close();db=builders[t.build](SQL);
+    $('status').textContent='Base « '+t.nom+' » prête : '+Object.keys(t.desc).length+' tables, '+t.defis.length+' défis, données fictives.';
+    progress();schema();show(-1)}catch(e){$('status').textContent='Impossible de construire la base : '+e.message}},20);
+}
+
+$('themes').onclick=e=>{const b=e.target.closest('button[data-t]');if(b)charger(THEMES.find(t=>t.id===b.dataset.t))};
+$('list').onclick=e=>{const b=e.target.closest('button[data-i]');if(b)show(+b.dataset.i)};
+$('tabs').onclick=e=>{const b=e.target.closest('button[data-ins]');if(!b)return;const ta=$('sql'),s=ta.selectionStart,w=b.dataset.ins;
+  ta.value=ta.value.slice(0,s)+w+ta.value.slice(ta.selectionEnd);ta.focus();ta.selectionStart=ta.selectionEnd=s+w.length};
+$('q').oninput=schema;
+$('bRun').onclick=()=>{$('msg').className='';lancer()};
+$('bChk').onclick=verifier;
+$('bHint').onclick=()=>say('Indice : '+theme.defis[cur].h,'info');
+$('bSol').onclick=()=>{const d=theme.defis[cur];$('solCode').textContent=d.s;$('solTxt').textContent=d.x;$('sol').className='on';$('sol').scrollIntoView({block:'nearest'})};
+$('bReset').onclick=()=>charger(theme);
+$('bClear').onclick=()=>{done={};save();progress();list();say('Ta progression a été effacée.','info')};
+$('sql').onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();cur<0?($('msg').className='',lancer()):lancer()}
+  if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();const t=e.target,s=t.selectionStart;t.value=t.value.slice(0,s)+'  '+t.value.slice(t.selectionEnd);t.selectionStart=t.selectionEnd=s+2}};
+
+$('nTot').textContent=total;
+if(typeof initSqlJs==='undefined'){$('status').textContent='Le moteur SQL n\'a pas pu se charger. Vérifie ta connexion puis recharge la page.'}
+else initSqlJs().then(S=>{SQL=S;charger(THEMES[0])}).catch(e=>{$('status').textContent='Le moteur SQL n\'a pas pu démarrer : '+e.message});
+}
+</script>
+</body>
+</html>
