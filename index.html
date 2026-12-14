@@ -160,6 +160,7 @@ td.null{color:var(--mut);font-style:italic}
 <p>Clique sur un nom pour l'insérer dans ta requête. « clé » signale la clé primaire, « réf. » une clé étrangère vers une autre table.</p>
 <label for="q" style="position:absolute;left:-9999px">Chercher une table ou une colonne</label>
 <input id="q" type="search" placeholder="Chercher une table ou une colonne">
+<div class="dl"><button id="bZip">Télécharger toute la base</button><small>Un fichier ZIP avec chaque table en CSV et le code pour les ouvrir chez toi.</small></div>
 <div id="tabs"></div>
 <div class="foot"><button id="bReset">Remettre la base à zéro</button><button id="bClear">Effacer ma progression</button></div>
 <p class="note">Données inventées pour l'apprentissage. Les noms de lieux, les codes d'actes et les chiffres ne décrivent aucune situation réelle.</p>
@@ -552,7 +553,7 @@ const $=id=>document.getElementById(id);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const NIV=['','Repérer','Résumer','Croiser','Analyser'];
 const NIVD=['','filtrer et trier','compter et regrouper','relier les tables','sous-requêtes et fenêtres'];
-const KEY='atelier-sql-sante-v2';
+const CLOSED={},OPEN={};const KEY='atelier-sql-sante-v2';
 let done={};try{done=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(done))}catch(e){}};
 let SQL=null,db=null,theme=THEMES[0],cur=-1,drafts={};
@@ -569,7 +570,7 @@ function list(){
   let h=`<button class="d sand" data-i="-1" aria-current="${cur===-1}"><i>›</i>Bac à sable</button>`;
   for(let n=1;n<=4;n++){const ds=theme.defis.map((d,i)=>[d,i]).filter(x=>x[0].n===n);
     const k=ds.filter(x=>done[id(theme,x[1])]).length;
-    h+=`<div class="lvl">Niveau ${n} · ${NIV[n]} <small>${k} / ${ds.length}</small></div>`;
+    const cl=!!CLOSED[theme.id+n]&&!ds.some(x=>x[1]===cur);h+=`<button class="lvl" data-lv="${n}" aria-expanded="${!cl}"><span><i class="chev" aria-hidden="true"></i>Niveau ${n} · ${NIV[n]}</span><small>${k} / ${ds.length}</small></button>`;if(cl)continue;
     h+=ds.map(([d,i])=>`<button class="d${done[id(theme,i)]?' ok':''}" data-i="${i}" aria-current="${cur===i}"><i>${done[id(theme,i)]?'✓':''}</i>${i+1}. ${esc(d.t)}</button>`).join('')}
   $('list').innerHTML=h;
 }
@@ -581,8 +582,8 @@ function schema(){
     const n=db.exec(`SELECT COUNT(*) FROM ${t}`)[0].values[0][0];
     const rows=info.filter(c=>!f||t.includes(f)||c[1].toLowerCase().includes(f)||(cols[c[1]]||'').toLowerCase().includes(f));
     if(!rows.length)return'';
-    return `<div class="tb"><button data-ins="${t}">${t}<small>${n.toLocaleString('fr-FR')} lignes</small></button><p>${esc(d)}</p><div class="cols">${rows.map(c=>
-      `<button data-ins="${c[1]}" title="${esc(cols[c[1]]||'')}"><code>${c[1]}</code><em>${(c[2]||'').toLowerCase()}${c[5]?' · clé':''}${fks[c[1]]?' · réf. '+fks[c[1]]:''}</em><span>${esc(cols[c[1]]||'')}</span></button>`).join('')}</div></div>`}).join('');
+    const op=!!f||!!OPEN[theme.id+t];return `<div class="tb${op?' op':''}"><div class="tbh"><button class="tg" data-tg="${t}" aria-expanded="${op}"><span><i class="chev" aria-hidden="true"></i>${t}</span><small>${n.toLocaleString('fr-FR')} lignes</small></button><button class="csv" data-csv="${t}" title="Télécharger la table ${t} en CSV" aria-label="Télécharger la table ${t} en CSV">CSV</button></div><div class="tbb"><p>${esc(d)} <button class="insn" data-ins="${t}">insérer le nom</button></p><div class="cols">${rows.map(c=>
+      `<button data-ins="${c[1]}" title="${esc(cols[c[1]]||'')}"><code>${c[1]}</code><em>${(c[2]||'').toLowerCase()}${c[5]?' · clé':''}${fks[c[1]]?' · réf. '+fks[c[1]]:''}</em><span>${esc(cols[c[1]]||'')}</span></button>`).join('')}</div></div></div>`}).join('');
 }
 function show(i){
   drafts[id(theme,cur)]=$('sql').value;cur=i;
@@ -650,14 +651,15 @@ function charger(t){
 }
 
 $('themes').onclick=e=>{const b=e.target.closest('button[data-t]');if(b)charger(THEMES.find(t=>t.id===b.dataset.t))};
-$('list').onclick=e=>{const b=e.target.closest('button[data-i]');if(b)show(+b.dataset.i)};
-$('tabs').onclick=e=>{const b=e.target.closest('button[data-ins]');if(!b)return;const ta=$('sql'),s=ta.selectionStart,w=b.dataset.ins;
+$('list').onclick=e=>{const l=e.target.closest('button[data-lv]');if(l){const k=theme.id+l.dataset.lv;CLOSED[k]=!CLOSED[k];list();return}const b=e.target.closest('button[data-i]');if(b)show(+b.dataset.i)};
+$('tabs').onclick=e=>{const g=e.target.closest('button[data-tg]');if(g){const k=theme.id+g.dataset.tg;OPEN[k]=!OPEN[k];schema();return}const c=e.target.closest('button[data-csv]');if(c){if(db)UX.csv(db,c.dataset.csv);return}const b=e.target.closest('button[data-ins]');if(!b)return;const ta=$('sql'),s=ta.selectionStart,w=b.dataset.ins;
   ta.value=ta.value.slice(0,s)+w+ta.value.slice(ta.selectionEnd);ta.focus();ta.selectionStart=ta.selectionEnd=s+w.length};
 $('q').oninput=schema;
 $('bRun').onclick=()=>{$('msg').className='';lancer()};
 $('bChk').onclick=verifier;
 $('bHint').onclick=()=>say('Indice : '+theme.defis[cur].h,'info');
 $('bSol').onclick=()=>{const d=theme.defis[cur];$('solCode').textContent=d.s;$('solTxt').textContent=d.x;$('sol').className='on';$('sol').scrollIntoView({block:'nearest'})};
+$('bZip').onclick=()=>{if(db)UX.zip(db,theme)};
 $('bReset').onclick=()=>charger(theme);
 $('bClear').onclick=()=>{done={};save();progress();list();say('Ta progression a été effacée.','info')};
 $('sql').onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();cur<0?($('msg').className='',lancer()):lancer()}
@@ -721,6 +723,113 @@ ta.addEventListener('scroll',()=>{pre.scrollTop=ta.scrollTop});
 // Quand une nouvelle solution est écrite par textContent, on la recolore
 new MutationObserver(()=>{if(sol.dataset.hl&&sol.textContent!==lastSol){delete sol.dataset.hl}}).observe(sol,{childList:true,characterData:true,subtree:true});
 }
+
+// Téléchargement des données (CSV, ZIP) et styles des panneaux repliables
+(function(){
+  const css = `
+.lvl{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;margin:12px 0 2px;padding:6px 8px;border-radius:8px;font-weight:600;font-size:15px;min-height:36px}
+.lvl:hover{background:var(--soft)}
+.lvl:focus-visible,.tg:focus-visible,.csv:focus-visible,.insn:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.lvl small{color:var(--mut);font-weight:400}
+.chev{display:inline-block;width:0;height:0;margin-right:9px;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid currentColor;transition:transform .15s;vertical-align:middle;position:relative;top:-1px}
+[aria-expanded=false] .chev{transform:rotate(-90deg)}
+.tb .tbh{display:flex;align-items:stretch;background:var(--soft)}
+.tb .tg{all:unset;cursor:pointer;flex:1;display:flex;justify-content:space-between;align-items:center;gap:8px;box-sizing:border-box;padding:10px 12px;font:600 15px 'JetBrains Mono',monospace}
+.tb .tg small{font:13px 'Instrument Sans',sans-serif;color:var(--mut)}
+.tb .csv{min-height:0;border:0;border-left:1.5px solid var(--line);border-radius:0;background:transparent;padding:0 12px;font:600 12px 'Instrument Sans',sans-serif;color:var(--acc2)}
+.tb .csv:hover{background:var(--bg)}
+.tb .tbb{display:none}
+.tb .tbb>p{margin:0;padding:8px 12px 0;font-size:14px;color:var(--mut)}
+.tb.op .tbb{display:block}
+.tb .insn{min-height:0;border:0;padding:0;background:none;color:var(--acc2);font-size:13px;text-decoration:underline;text-underline-offset:2px}
+.cols code{overflow-wrap:anywhere}
+.dl{display:grid;gap:4px;margin:12px 0 2px}
+.dl button{background:var(--ink);color:var(--bg);font-weight:600}
+.dl small{font-size:13px;color:var(--mut)}
+@media(min-width:761px){
+  main>aside:not(#schema){position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;overscroll-behavior:contain;padding-right:4px}
+}
+@media(min-width:1181px){
+  #schema{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;overscroll-behavior:contain;padding-right:4px}
+}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+
+  // une cellule CSV, entre guillemets si besoin
+  const cell = v => {
+    if (v === null || v === undefined) return '';
+    const s = String(v);
+    return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  // une table SQLite en texte CSV
+  function toCSV(db, t){
+    const r = db.exec(`SELECT * FROM ${t}`)[0];
+    if (!r) return '';
+    return [r.columns.map(cell).join(',')].concat(r.values.map(v => v.map(cell).join(','))).join('\n') + '\n';
+  }
+  // proposer un fichier au téléchargement
+  function save(blob, name){
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  // CRC32 demandé par le format ZIP
+  const CRC = (() => { const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0 }
+    return t })();
+  const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0 };
+  // archive ZIP sans compression (format « stored »), noms en UTF-8
+  function zip(files){
+    const enc = new TextEncoder(), parts = [], dir = []; let off = 0;
+    const d = new Date(), time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1),
+          date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    for (const f of files){
+      const name = enc.encode(f.name), data = typeof f.data === 'string' ? enc.encode(f.data) : f.data, crc = crc32(data);
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+      h.setUint16(10, time, true); h.setUint16(12, date, true); h.setUint32(14, crc, true);
+      h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+      parts.push(h.buffer, name, data);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+      c.setUint16(12, time, true); c.setUint16(14, date, true); c.setUint32(16, crc, true);
+      c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true);
+      c.setUint32(42, off, true);
+      dir.push(c.buffer, name);
+      off += 30 + name.length + data.length;
+    }
+    const size = dir.reduce((a, b) => a + b.byteLength, 0), e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+    e.setUint32(12, size, true); e.setUint32(16, off, true);
+    return new Blob(parts.concat(dir, [e.buffer]), {type: 'application/zip'});
+  }
+  // code de lecture adapté au langage de l'atelier
+  function lisez(theme, tabs){
+    const L = window.LANG, head = `Base « ${theme.nom} », données fictives créées pour l'apprentissage.\n` +
+      `Elles ne décrivent aucune personne ni aucune situation réelle.\n\nTables : ${tabs.join(', ')}.\n` +
+      `Chaque table est un fichier CSV (séparateur virgule, encodage UTF-8, cellule vide = valeur manquante).\n\n`;
+    if (L === 'python') return head + 'Pour les ouvrir avec pandas (Jupyter, VS Code, Spyder) :\n\nimport pandas as pd\n' +
+      tabs.map(t => `${t} = pd.read_csv("${t}.csv")`).join('\n') + '\n';
+    if (L === 'r') return head + 'Pour les ouvrir avec R (RStudio) :\n\n' +
+      tabs.map(t => `${t} <- read.csv("${t}.csv", encoding = "UTF-8")`).join('\n') + '\n';
+    return head + `Le fichier ${theme.id}.sqlite contient toute la base, prête à interroger.\n` +
+      'Ouvre-le avec DB Browser for SQLite (gratuit), DBeaver, ou en ligne de commande :\n\n' +
+      `sqlite3 ${theme.id}.sqlite\n\n` +
+      'Le fichier schema.sql donne les instructions CREATE TABLE, utiles pour recréer\n' +
+      'les tables dans PostgreSQL ou MySQL avant d\'y importer les CSV.\n';
+  }
+  window.UX = {
+    csv(db, t){ save(new Blob([toCSV(db, t)], {type: 'text/csv;charset=utf-8'}), t + '.csv') },
+    zip(db, theme){
+      const tabs = Object.keys(theme.desc), files = tabs.map(t => ({name: t + '.csv', data: toCSV(db, t)}));
+      const sch = db.exec("SELECT sql FROM sqlite_master WHERE type='table' AND sql IS NOT NULL");
+      if (sch.length) files.push({name: 'schema.sql', data: sch[0].values.map(v => v[0] + ';').join('\n\n') + '\n'});
+      if (window.LANG === 'sql') files.push({name: theme.id + '.sqlite', data: db.export()});
+      files.unshift({name: 'LISEZ-MOI.txt', data: lisez(theme, tabs)});
+      save(zip(files), `atelier-${window.LANG}-${theme.id}.zip`);
+    }
+  };
+})();
 
 </script>
 </body>
